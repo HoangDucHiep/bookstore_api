@@ -1,0 +1,49 @@
+using BookStore.Application.Common.Exceptions;
+using BookStore.Domain.Common;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BookStore.Api.ErrorHandling;
+
+/// <summary>Map exception nghiệp vụ có kiểu sang ProblemDetails; mọi lỗi khác thành 500 chung chung.</summary>
+public class GlobalExceptionHandler(
+    IProblemDetailsService problemDetailsService,
+    IHostEnvironment environment,
+    ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        var (status, title) = exception switch
+        {
+            ValidationException => (StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ."),
+            NotFoundException => (StatusCodes.Status404NotFound, "Không tìm thấy tài nguyên."),
+            ForbiddenException => (StatusCodes.Status403Forbidden, "Không đủ quyền thực hiện."),
+            ConflictException => (StatusCodes.Status409Conflict, "Xung đột dữ liệu."),
+            BusinessRuleException or DomainException => (StatusCodes.Status422UnprocessableEntity, "Vi phạm quy tắc nghiệp vụ."),
+            _ => (StatusCodes.Status500InternalServerError, "Lỗi hệ thống."),
+        };
+
+        if (status >= 500)
+            logger.LogError(exception, "Lỗi không xử lý được: {Path}", httpContext.Request.Path);
+        else
+            logger.LogInformation("Lỗi nghiệp vụ {ExceptionType}: {Message}", exception.GetType().Name, exception.Message);
+
+        // Lỗi 500 chỉ lộ chi tiết khi chạy Development; production luôn trả thông điệp chung.
+        var detail = status >= 500
+            ? (environment.IsDevelopment() ? exception.ToString() : "Đã xảy ra lỗi ngoài ý muốn.")
+            : exception.Message;
+
+        ProblemDetails problem = exception is ValidationException validation
+            ? new ValidationProblemDetails(validation.Errors) { Status = status, Title = title, Detail = detail }
+            : new ProblemDetails { Status = status, Title = title, Detail = detail };
+
+        httpContext.Response.StatusCode = status;
+        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails = problem,
+        });
+    }
+}
