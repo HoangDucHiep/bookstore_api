@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+logs/
+uploads/
+.env
+appsettings.*.local.json
+*.pfx
+TestResults/
