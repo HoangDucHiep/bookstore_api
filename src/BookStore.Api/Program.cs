@@ -1,6 +1,9 @@
 using BookStore.Api.ErrorHandling;
 using BookStore.Api.Extensions;
 using BookStore.Api.Middleware;
+using BookStore.Api.Validation;
+using BookStore.Application;
+using BookStore.Application.Auth;
 using BookStore.Infrastructure;
 using Serilog;
 
@@ -12,7 +15,10 @@ builder.Host.UseSerilog((context, services, logger) => logger
     .Enrich.FromLogContext());
 
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddControllers();
+builder.Services.AddApplication();
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+builder.Services.AddAppRateLimiting(builder.Configuration);
+builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>());
 builder.Services.AddProblemDetails(options =>
     options.CustomizeProblemDetails = ctx =>
         ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier);
@@ -36,6 +42,8 @@ else
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+
+app.UseRateLimiter();
 
 app.MapControllers();
 
