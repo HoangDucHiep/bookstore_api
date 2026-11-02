@@ -108,6 +108,44 @@ namespace BookStore.Infrastructure.Migrations
                     b.ToTable("EmailTokens", (string)null);
                 });
 
+            modelBuilder.Entity("BookStore.Domain.Users.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens", (string)null);
+                });
+
             modelBuilder.Entity("BookStore.Domain.Users.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -152,6 +190,15 @@ namespace BookStore.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("BookStore.Domain.Users.EmailToken", b =>
+                {
+                    b.HasOne("BookStore.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BookStore.Domain.Users.RefreshToken", b =>
                 {
                     b.HasOne("BookStore.Domain.Users.User", null)
                         .WithMany()
