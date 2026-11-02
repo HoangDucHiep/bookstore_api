@@ -7,11 +7,6 @@ using Microsoft.Extensions.Options;
 
 namespace BookStore.Infrastructure.Email;
 
-public interface IEmailOutboxProcessor
-{
-    Task ProcessPendingAsync(CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// Gửi một lô email Pending đã đến hạn. Mỗi email lưu kết quả riêng nên một email lỗi không ảnh hưởng email khác.
 /// Có thể gửi trùng nếu app chết giữa lúc gửi và lúc lưu (at-least-once).
