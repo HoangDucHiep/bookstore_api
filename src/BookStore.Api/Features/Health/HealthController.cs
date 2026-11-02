@@ -11,6 +11,7 @@ public class HealthController(HealthCheckService healthChecks) : ControllerBase
 {
     /// <summary>Kiểm tra API và kết nối database.</summary>
     [HttpGet]
+    [HttpGet("/health")]
     [ProducesResponseType<HealthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<HealthResponse>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> GetAsync(CancellationToken cancellationToken)
