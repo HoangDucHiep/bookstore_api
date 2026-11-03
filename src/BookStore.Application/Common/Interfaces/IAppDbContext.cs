@@ -1,3 +1,4 @@
+using BookStore.Domain.Catalog;
 using BookStore.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -11,6 +12,9 @@ public interface IAppDbContext
     DbSet<EmailToken> EmailTokens { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<Address> Addresses { get; }
+    DbSet<Category> Categories { get; }
+    DbSet<Author> Authors { get; }
+    DbSet<Publisher> Publishers { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 
