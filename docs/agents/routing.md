@@ -26,7 +26,7 @@ Một ticket thuộc về Claude nếu nó làm **bất kỳ** điều nào dư�
 - CRUD theo khuôn đã có (vd thêm entity giống Category).
 - DTO, validator, `[ProducesResponseType]`, XML summary cho Swagger.
 - Endpoint đọc/lọc/phân trang theo khuôn đã có.
-- Provider thay thế sau một interface đã định nghĩa (vd Cloudinary sau `IFileStorage`, Resend sau `IEmailSender`).
+- Provider thay thế sau một interface đã định nghĩa (vd Cloudflare R2 sau `IFileStorage`, Resend sau `IEmailSender`).
 - Cấu hình: CI, Dockerfile, docker-compose, rate limit, CORS, headers.
 - Seed data, README, sơ đồ mermaid, email template.
 
