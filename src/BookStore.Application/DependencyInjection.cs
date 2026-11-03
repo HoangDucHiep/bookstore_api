@@ -1,5 +1,8 @@
 using BookStore.Application.Addresses;
 using BookStore.Application.Auth;
+using BookStore.Application.Catalog.Authors;
+using BookStore.Application.Catalog.Categories;
+using BookStore.Application.Catalog.Publishers;
 using BookStore.Application.Profile;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +18,9 @@ public static class DependencyInjection
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IAddressService, AddressService>();
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IAuthorService, AuthorService>();
+        services.AddScoped<IPublisherService, PublisherService>();
         return services;
     }
 }
