@@ -25,6 +25,7 @@ public class AddressRequestValidatorTests
     [InlineData("09012345678")]
     [InlineData("abc0901234")]
     [InlineData("84901234567")]
+    [InlineData("0912345678\n")]
     public void Validate_BadPhone_Fails(string phone) =>
         _validator.Validate(Valid() with { Phone = phone }).Errors.Should().Contain(e => e.PropertyName == "Phone");
 
