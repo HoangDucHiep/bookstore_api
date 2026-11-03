@@ -28,6 +28,22 @@ public class User
         CreatedAt = now,
     };
 
+    /// <summary>Tạo tài khoản Admin đã xác nhận email (dùng cho seed). Email phải đã được chuẩn hóa.</summary>
+    public static User CreateAdmin(string email, string passwordHash, string fullName, DateTime now) => new()
+    {
+        Id = Guid.NewGuid(),
+        Email = email,
+        PasswordHash = passwordHash,
+        FullName = fullName,
+        Role = UserRole.Admin,
+        EmailConfirmed = true,
+        IsActive = true,
+        CreatedAt = now,
+    };
+
+    /// <summary>Được phép đăng nhập khi đã xác nhận email và chưa bị khóa.</summary>
+    public bool CanSignIn => EmailConfirmed && IsActive;
+
     public void ConfirmEmail()
     {
         if (!IsActive)

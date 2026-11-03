@@ -17,6 +17,7 @@ public class GlobalExceptionHandler(
         var (status, title) = exception switch
         {
             ValidationException => (StatusCodes.Status400BadRequest, "Dữ liệu không hợp lệ."),
+            UnauthorizedException => (StatusCodes.Status401Unauthorized, "Chưa xác thực."),
             NotFoundException => (StatusCodes.Status404NotFound, "Không tìm thấy tài nguyên."),
             ForbiddenException => (StatusCodes.Status403Forbidden, "Không đủ quyền thực hiện."),
             ConflictException => (StatusCodes.Status409Conflict, "Xung đột dữ liệu."),
