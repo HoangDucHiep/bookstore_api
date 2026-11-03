@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using BookStore.Application.Auth;
+using BookStore.Infrastructure.Auth;
+using BookStore.Infrastructure.Persistence;
+using Microsoft.Extensions.Options;
 using BookStore.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -192,6 +195,43 @@ public class LoginAndRefreshTests(PostgresFixture postgres) : AuthApiTestBase(po
 
         (await Client.GetAsync("/test/auth/admin-only")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await GetAsAsync("/test/auth/admin-only", customer.AccessToken)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Unauthorized_And_Forbidden_ReturnProblemDetailsWithTraceId()
+    {
+        var customer = await SignUpAndLoginAsync(Email);
+
+        var anonymous = await Client.GetAsync("/test/auth/admin-only");
+        var forbidden = await GetAsAsync("/test/auth/admin-only", customer.AccessToken);
+
+        foreach (var (response, status) in new[] { (anonymous, 401), (forbidden, 403) })
+        {
+            response.StatusCode.Should().Be((HttpStatusCode)status);
+            response.Content.Headers.ContentType!.MediaType.Should().Contain("json");
+            using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            json.RootElement.GetProperty("status").GetInt32().Should().Be(status);
+            json.RootElement.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task Logout_LosesRaceToRefresh_RevokesTokenIssuedByRefresh()
+    {
+        var login = await SignUpAndLoginAsync(Email);
+
+        // Mô phỏng logout đã đọc token (RevokedAt = null) rồi refresh thắng trước khi logout ghi:
+        // context riêng giữ bản đọc cũ trong change tracker.
+        await using var staleDb = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(Db.Database.GetConnectionString()).Options);
+        await staleDb.RefreshTokens.ToListAsync();
+        var service = new SessionService(staleDb, new IdentityPasswordHasher(), null!, Clock,
+            Options.Create(new JwtOptions()));
+        var refreshed = await ReadAuthAsync(await RefreshAsync(login.RefreshToken));
+
+        await service.LogoutAsync(new RefreshTokenRequest(login.RefreshToken), default);
+
+        (await RefreshAsync(refreshed.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
