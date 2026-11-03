@@ -10,6 +10,7 @@ public class User
     public string Email { get; private set; } = "";
     public string PasswordHash { get; private set; } = "";
     public string FullName { get; private set; } = "";
+    public string? Phone { get; private set; }
     public UserRole Role { get; private set; }
     public bool EmailConfirmed { get; private set; }
     public bool IsActive { get; private set; }
@@ -49,5 +50,14 @@ public class User
         if (!IsActive)
             throw new DomainException("Tài khoản đã bị khóa, không thể xác nhận email.");
         EmailConfirmed = true;
+    }
+
+    /// <summary>Cập nhật hồ sơ; email và role không đổi được ở đây. Phone rỗng nghĩa là xóa số điện thoại.</summary>
+    public void UpdateProfile(string fullName, string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+            throw new DomainException("Họ tên không được để trống.");
+        FullName = fullName.Trim();
+        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
     }
 }
