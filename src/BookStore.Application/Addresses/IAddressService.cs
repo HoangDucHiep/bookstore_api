@@ -7,6 +7,9 @@ public interface IAddressService
 {
     Task<PagedResult<AddressResponse>> ListAsync(AddressListQuery query, CancellationToken cancellationToken);
 
+    /// <summary>Xem một địa chỉ của chính mình; ném NotFoundException nếu không tồn tại hoặc của người khác.</summary>
+    Task<AddressResponse> GetAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>Địa chỉ đầu tiên tự thành mặc định. Ném ConflictException nếu đụng độ khi đổi mặc định song song.</summary>
     Task<AddressResponse> CreateAsync(AddressRequest request, CancellationToken cancellationToken);
 

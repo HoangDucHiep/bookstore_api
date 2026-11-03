@@ -30,6 +30,32 @@ public class AddressTests(PostgresFixture postgres) : ProfileAndAddressTestBase(
     }
 
     [Fact]
+    public async Task Create_LocationHeader_ResolvesToTheCreatedAddress()
+    {
+        var login = await SignUpAndLoginAsync("an@example.com");
+        var created = await SendAsync(HttpMethod.Post, Addresses, login.AccessToken, NewAddress());
+
+        var response = await SendAsync(HttpMethod.Get, created.Headers.Location!.ToString(), login.AccessToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = (await response.Content.ReadFromJsonAsync<AddressResponse>())!;
+        body.Street.Should().Be("1 Xuân Thủy");
+    }
+
+    [Fact]
+    public async Task Get_OtherUsersAddress_Returns404()
+    {
+        var an = await SignUpAndLoginAsync("an@example.com");
+        var binh = await SignUpAndLoginAsync("binh@example.com");
+        var anAddress = await CreateAddressAsync(an.AccessToken);
+
+        (await SendAsync(HttpMethod.Get, $"{Addresses}/{anAddress.Id}", binh.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Get, $"{Addresses}/{Guid.NewGuid()}", an.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Create_FirstAddress_BecomesDefaultEvenWhenNotRequested()
     {
         var login = await SignUpAndLoginAsync("an@example.com");

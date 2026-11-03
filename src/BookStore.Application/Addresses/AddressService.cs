@@ -28,6 +28,17 @@ public class AddressService(IAppDbContext db, ICurrentUser currentUser, IClock c
         return new PagedResult<AddressResponse>(items, query.Page, query.PageSize, total);
     }
 
+    public async Task<AddressResponse> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+        return await db.Addresses.AsNoTracking()
+                   .Where(a => a.Id == id && a.UserId == userId)
+                   .Select(a => new AddressResponse(
+                       a.Id, a.ReceiverName, a.Phone, a.Province, a.District, a.Ward, a.Street, a.IsDefault, a.CreatedAt))
+                   .SingleOrDefaultAsync(cancellationToken)
+               ?? throw new NotFoundException("Không tìm thấy địa chỉ.");
+    }
+
     public Task<AddressResponse> CreateAsync(AddressRequest request, CancellationToken cancellationToken) =>
         InTransactionAsync(async () =>
         {
