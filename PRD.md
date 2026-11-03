@@ -45,7 +45,7 @@ Chỉ làm **backend API** (không làm frontend). Swagger là giao diện demo 
 | Validation | FluentValidation |
 | Logging | Serilog (console + file), request logging, correlation id |
 | Email | `IEmailSender`: MailKit/SMTP (dev → Mailpit), Resend HTTP API (prod) + **Email Outbox** + BackgroundService |
-| Lưu ảnh | `IFileStorage`: LocalFileStorage (dev), Cloudinary (prod); xử lý ảnh bằng SixLabors.ImageSharp |
+| Lưu ảnh | `IFileStorage`: LocalFileStorage (dev), Cloudflare R2 (prod, API tương thích S3); xử lý ảnh bằng SixLabors.ImageSharp |
 | Thanh toán | VNPay sandbox (HMAC SHA512), COD |
 | Background jobs | `BackgroundService` / `IHostedService` (không dùng Hangfire cho gọn) |
 | Cache | `IMemoryCache` cho danh mục, sách nổi bật |
@@ -176,7 +176,7 @@ Hash mật khẩu bằng `PasswordHasher<T>` hoặc BCrypt. Seed 1 tài khoản 
 | IMG-2 | P0 | User upload avatar |
 | IMG-3 | P0 | Validate: chỉ jpg/png/webp, tối đa 5 MB, kiểm tra **magic bytes** (không tin Content-Type/extension), tên file được sinh lại (GUID) |
 | IMG-4 | P1 | Dùng ImageSharp: resize về tối đa 1200px cạnh dài, tạo thumbnail 300px, chuyển webp |
-| IMG-5 | P0 | Trừu tượng hóa qua `IFileStorage` (Local cho dev, Cloudinary cho prod); xóa ảnh trên storage khi xóa record |
+| IMG-5 | P0 | Trừu tượng hóa qua `IFileStorage` (Local cho dev, Cloudflare R2 cho prod); xóa ảnh trên storage khi xóa record |
 
 ### 6.4 Giỏ hàng & Wishlist
 | ID | Ưu tiên | Yêu cầu |
@@ -301,8 +301,8 @@ Base path: `/api/v1`. Tất cả response lỗi theo chuẩn **ProblemDetails (R
 
 | Ngày | Mục tiêu | Kết quả cần có cuối ngày |
 |---|---|---|
-| **1** | Nền tảng + Auth + Catalog | Solution, Docker compose, DbContext, migration, JWT + refresh, email xác nhận (Outbox + Mailpit), CRUD Category/Author/Publisher/Book, tìm kiếm/lọc/phân trang. **Đăng ký VNPay sandbox + Resend + Cloudinary ngay đầu ngày.** |
-| **2** | Ảnh + Cart + Wishlist + Coupon | Upload ảnh (local + Cloudinary + ImageSharp), Cart, Wishlist, Coupon (validate, tính giảm), Address/Profile |
+| **1** | Nền tảng + Auth + Catalog | Solution, Docker compose, DbContext, migration, JWT + refresh, email xác nhận (Outbox + Mailpit), CRUD Category/Author/Publisher/Book, tìm kiếm/lọc/phân trang. **Đăng ký VNPay sandbox + Resend + Cloudflare R2 ngay đầu ngày.** |
+| **2** | Ảnh + Cart + Wishlist + Coupon | Upload ảnh (local + Cloudflare R2 + ImageSharp), Cart, Wishlist, Coupon (validate, tính giảm), Address/Profile |
 | **3** | Order + VNPay | Checkout transaction, trừ kho nguyên tử, coupon usage, VNPay create/return/IPN, job hủy đơn hết hạn, email đơn hàng, COD |
 | **4** | Review + Admin + Hardening | Review (verified purchase, rating aggregate), admin order/review/stats, global exception, rate limit, validation đầy đủ, unit + integration test |
 | **5** | Deploy + Tài liệu | Dockerfile, GitHub Actions, deploy live, test full flow VNPay trên môi trường live, README (ERD, sơ đồ luồng thanh toán, hướng dẫn chạy, ảnh Swagger), seed data demo, quay video demo 2–3 phút |
@@ -338,7 +338,7 @@ Project coi là hoàn thành khi:
 | Sai chữ ký VNPay | Viết `VnPayLibrary` riêng và unit test với dữ liệu mẫu trong tài liệu VNPay; sắp xếp tham số theo alphabet; URL-encode đúng chuẩn |
 | IPN không gọi được local | Deploy sớm hoặc dùng ngrok/cloudflared; cấu hình IPN URL trong trang sandbox |
 | Free tier chặn SMTP | Dùng Resend HTTP API cho prod |
-| Free tier mất file local | Dùng Cloudinary cho prod |
+| Free tier mất file local | Dùng Cloudflare R2 cho prod |
 | Free tier "ngủ" (cold start) | Ghi chú trong README; giữ job nền chịu được restart |
 | Trễ lịch | Cắt P2, rồi P1 theo thứ tự ngược; luôn giữ bản chạy được trên nhánh `main` |
 | Agent sinh code sai/không hiểu | Làm theo từng milestone nhỏ, tự đọc và hiểu từng phần, chạy test sau mỗi bước |
@@ -356,8 +356,8 @@ Email__Provider=Smtp|Resend
 Email__From=
 Smtp__Host= / Smtp__Port=
 Resend__ApiKey=
-Storage__Provider=Local|Cloudinary
-Cloudinary__CloudName= / Cloudinary__ApiKey= / Cloudinary__ApiSecret=
+Storage__Provider=Local|R2
+R2__AccountId= / R2__AccessKeyId= / R2__SecretAccessKey= / R2__BucketName= / R2__PublicBaseUrl=
 VnPay__TmnCode= / VnPay__HashSecret= / VnPay__BaseUrl= / VnPay__ReturnUrl= / VnPay__IpnUrl=
 Order__PendingExpiryMinutes=15
 Shipping__Fee=30000 / Shipping__FreeThreshold=300000
