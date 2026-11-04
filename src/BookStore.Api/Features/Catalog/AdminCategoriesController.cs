@@ -46,7 +46,7 @@ public class AdminCategoriesController(ICategoryService categoryService) : Contr
         return CreatedAtRoute(GetRouteName, new { id = created.Id }, created);
     }
 
-    /// <summary>Cập nhật danh mục (tối đa 2 cấp, tên và slug là duy nhất).</summary>
+    /// <summary>Cập nhật danh mục (tối đa 2 cấp, tên và slug là duy nhất; bỏ trống slug sẽ giữ slug hiện tại).</summary>
     [HttpPut("{id:guid}")]
     [ProducesResponseType<CategoryResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]

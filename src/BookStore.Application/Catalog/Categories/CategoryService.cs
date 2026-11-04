@@ -32,7 +32,7 @@ public class CategoryService(IAppDbContext db, IClock clock) : ICategoryService
 
     public async Task<CategoryResponse> CreateAsync(CategoryRequest request, CancellationToken cancellationToken)
     {
-        var (name, slug) = NormalizeInputs(request);
+        var (name, slug) = NormalizeInputs(request, currentSlug: null);
         await EnsureValidHierarchyAsync(id: null, request.ParentId, cancellationToken);
         await EnsureUniqueAsync(excludeId: null, name, slug, cancellationToken);
 
@@ -47,7 +47,7 @@ public class CategoryService(IAppDbContext db, IClock clock) : ICategoryService
         var category = await db.Categories.SingleOrDefaultAsync(c => c.Id == id, cancellationToken)
                        ?? throw new NotFoundException("Không tìm thấy danh mục.");
 
-        var (name, slug) = NormalizeInputs(request);
+        var (name, slug) = NormalizeInputs(request, category.Slug);
         await EnsureValidHierarchyAsync(id, request.ParentId, cancellationToken);
         await EnsureUniqueAsync(id, name, slug, cancellationToken);
 
@@ -75,12 +75,13 @@ public class CategoryService(IAppDbContext db, IClock clock) : ICategoryService
         }
     }
 
-    private static (string Name, string Slug) NormalizeInputs(CategoryRequest request)
+    // currentSlug != null nghĩa là đang cập nhật: slug trống thì giữ slug cũ để không vỡ URL công khai khi đổi tên.
+    private static (string Name, string Slug) NormalizeInputs(CategoryRequest request, string? currentSlug)
     {
         var name = request.Name.Trim();
-        var slug = string.IsNullOrWhiteSpace(request.Slug)
-            ? SlugGenerator.FromName(name)
-            : request.Slug.Trim().ToLowerInvariant();
+        var slug = !string.IsNullOrWhiteSpace(request.Slug)
+            ? request.Slug.Trim().ToLowerInvariant()
+            : currentSlug ?? SlugGenerator.FromName(name);
         return (name, slug);
     }
 
