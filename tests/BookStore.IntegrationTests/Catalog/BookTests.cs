@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using BookStore.Application.Catalog.Authors;
@@ -7,6 +8,7 @@ using BookStore.Application.Catalog.Publishers;
 using BookStore.Application.Common.Models;
 using BookStore.IntegrationTests.Infrastructure;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 
 namespace BookStore.IntegrationTests.Catalog;
 
@@ -237,6 +239,22 @@ public class BookTests(PostgresFixture postgres) : CatalogApiTestBase(postgres)
         (await SendAsync(HttpMethod.Delete, $"/api/v1/admin/authors/{refs.AuthorId}", admin)).StatusCode.Should().Be(HttpStatusCode.Conflict);
         // Tác giả chưa gắn sách thì xóa được.
         (await SendAsync(HttpMethod.Delete, $"/api/v1/admin/authors/{refs.SecondAuthorId}", admin)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Database_RejectsDiscountPriceNotBelowPrice_EvenBypassingDomain()
+    {
+        var admin = await LoginAsAdminAsync();
+        var refs = await CreateRefsAsync(admin);
+        var created = await CreateBookAsync(admin, Request(refs, price: 100_000, discount: 50_000));
+
+        var book = await Db.Books.SingleAsync(b => b.Id == created.Id);
+        Db.Entry(book).Property(b => b.DiscountPrice).CurrentValue = 100_000m;
+
+        var act = () => Db.SaveChangesAsync();
+
+        var ex = await act.Should().ThrowAsync<DbUpdateException>();
+        ex.Which.InnerException.Should().BeAssignableTo<DbException>().Which.SqlState.Should().Be("23514");
     }
 
     [Fact]
