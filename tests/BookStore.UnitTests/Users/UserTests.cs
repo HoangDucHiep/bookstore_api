@@ -35,4 +35,14 @@ public class UserTests
     [Fact]
     public void CanSignIn_UnconfirmedUser_False() =>
         User.Register("an@example.com", "hash", "An", DateTime.UtcNow).CanSignIn.Should().BeFalse();
+
+    [Fact]
+    public void ChangePassword_ActiveUser_UpdatesPasswordHash()
+    {
+        var user = User.Register("an@example.com", "old-hash", "An", DateTime.UtcNow);
+
+        user.ChangePassword("new-hash");
+
+        user.PasswordHash.Should().Be("new-hash");
+    }
 }
