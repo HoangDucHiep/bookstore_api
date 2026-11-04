@@ -21,9 +21,3 @@ public record BookDetailResponse(
     IReadOnlyList<BookAuthorResponse> Authors,
     DateTime CreatedAt,
     DateTime UpdatedAt);
-
-public record BookCategoryResponse(Guid Id, string Name, string Slug);
-
-public record BookPublisherResponse(Guid Id, string Name);
-
-public record BookAuthorResponse(Guid Id, string Name);

@@ -12,7 +12,10 @@ public class BookAuthorConfiguration : IEntityTypeConfiguration<BookAuthor>
         builder.HasKey(ba => new { ba.BookId, ba.AuthorId });
         builder.HasIndex(ba => ba.AuthorId);
 
-        builder.HasOne<Book>().WithMany(b => b.BookAuthors).HasForeignKey(ba => ba.BookId).OnDelete(DeleteBehavior.Cascade);
+        // Cùng điều kiện lọc với Book để phía bắt buộc của quan hệ không bị EF cảnh báo.
+        builder.HasQueryFilter(ba => !ba.Book.IsDeleted);
+
+        builder.HasOne(ba => ba.Book).WithMany(b => b.BookAuthors).HasForeignKey(ba => ba.BookId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Author>().WithMany().HasForeignKey(ba => ba.AuthorId).OnDelete(DeleteBehavior.Restrict);
     }
 }
