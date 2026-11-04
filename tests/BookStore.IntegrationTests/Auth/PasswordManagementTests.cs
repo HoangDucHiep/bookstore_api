@@ -203,7 +203,16 @@ public partial class PasswordManagementTests(PostgresFixture postgres) : AuthApi
         var token = await LatestEmailTokenAsync(Email);
         await Db.Database.ExecuteSqlRawAsync("UPDATE \"Users\" SET \"IsActive\" = false");
 
-        (await ResetPasswordAsync(token)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        var locked = await ResetPasswordAsync(token);
+        var invalid = await ResetPasswordAsync("not-a-real-token");
+
+        locked.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        using var lockedJson = JsonDocument.Parse(await locked.Content.ReadAsStringAsync());
+        using var invalidJson = JsonDocument.Parse(await invalid.Content.ReadAsStringAsync());
+        lockedJson.RootElement.GetProperty("detail").GetString()
+            .Should().Be(invalidJson.RootElement.GetProperty("detail").GetString());
+        (await Db.EmailTokens.AsNoTracking().SingleAsync(t => t.Type == EmailTokenType.ResetPassword))
+            .UsedAt.Should().BeNull();
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using BookStore.Application.Common.Interfaces;
 using BookStore.Application.Common.Security;
 using BookStore.Domain.Users;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace BookStore.Application.Auth;
@@ -10,6 +11,7 @@ namespace BookStore.Application.Auth;
 public class PasswordService(
     IAppDbContext db,
     IPasswordHasher passwordHasher,
+    IRefreshTokenRevoker refreshTokenRevoker,
     IEmailOutbox emailOutbox,
     ICurrentUser currentUser,
     IClock clock,
@@ -55,9 +57,14 @@ public class PasswordService(
             throw new BusinessRuleException(InvalidResetTokenMessage);
 
         var user = await db.Users.SingleAsync(u => u.Id == token.UserId, cancellationToken);
+        // Tài khoản bị khóa trả cùng lỗi với token sai để không lộ trạng thái; token không bị tiêu thụ.
+        if (!user.IsActive)
+            throw new BusinessRuleException(InvalidResetTokenMessage);
+
         token.MarkUsed(now);
         user.ChangePassword(passwordHasher.Hash(request.NewPassword));
 
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -68,7 +75,7 @@ public class PasswordService(
             throw new BusinessRuleException(InvalidResetTokenMessage);
         }
 
-        await RevokeAllRefreshTokensAsync(user.Id, now);
+        await CommitWithRevokeAsync(user.Id, now, transaction);
     }
 
     public async Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken)
@@ -81,8 +88,20 @@ public class PasswordService(
             throw new BusinessRuleException("Mật khẩu hiện tại không đúng.");
 
         user.ChangePassword(passwordHasher.Hash(request.NewPassword));
+
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        await RevokeAllRefreshTokensAsync(user.Id, clock.UtcNow);
+        await CommitWithRevokeAsync(user.Id, clock.UtcNow, transaction);
+    }
+
+    /// <summary>
+    /// Đổi mật khẩu và thu hồi refresh token phải commit cùng nhau; sau khi mật khẩu đã đổi
+    /// thì không cho client hủy giữa chừng (CancellationToken.None).
+    /// </summary>
+    private async Task CommitWithRevokeAsync(Guid userId, DateTime now, IDbContextTransaction transaction)
+    {
+        await refreshTokenRevoker.RevokeAllAsync(userId, now);
+        await transaction.CommitAsync(CancellationToken.None);
     }
 
     private void QueueResetPasswordEmail(User user, DateTime now)
@@ -98,10 +117,4 @@ public class PasswordService(
             ["ResetUrl"] = $"{_options.ResetPasswordUrl}{separator}token={rawToken}",
         });
     }
-
-    /// <summary>Thu hồi toàn bộ refresh token đang hoạt động sau khi đổi/đặt lại mật khẩu.</summary>
-    private Task<int> RevokeAllRefreshTokensAsync(Guid userId, DateTime now) =>
-        db.RefreshTokens
-            .Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), CancellationToken.None);
 }
