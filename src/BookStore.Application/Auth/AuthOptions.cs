@@ -8,4 +8,9 @@ public class AuthOptions
     public string ConfirmEmailUrl { get; set; } = "http://localhost:3000/confirm-email";
 
     public TimeSpan ConfirmEmailTokenLifetime { get; set; } = TimeSpan.FromHours(24);
+
+    /// <summary>Trang frontend nhận token đặt lại mật khẩu; token được thêm vào query <c>token</c>.</summary>
+    public string ResetPasswordUrl { get; set; } = "http://localhost:3000/reset-password";
+
+    public TimeSpan ResetPasswordTokenLifetime { get; set; } = TimeSpan.FromMinutes(30);
 }
