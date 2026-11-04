@@ -11,6 +11,7 @@ public class SessionService(
     IAppDbContext db,
     IPasswordHasher passwordHasher,
     ITokenService tokenService,
+    IRefreshTokenRevoker refreshTokenRevoker,
     IClock clock,
     IOptions<JwtOptions> options) : ISessionService
 {
@@ -50,7 +51,7 @@ public class SessionService(
         var now = clock.UtcNow;
         if (token.WasReplaced)
         {
-            await RevokeAllAsync(token.UserId, now);
+            await refreshTokenRevoker.RevokeAllAsync(token.UserId, now);
             throw new UnauthorizedException(InvalidRefreshTokenMessage);
         }
 
@@ -69,7 +70,7 @@ public class SessionService(
             catch (DbUpdateConcurrencyException)
             {
                 // Một refresh song song vừa thay token này, token mới có thể còn sống: thu hồi hết.
-                await RevokeAllAsync(token.UserId, now);
+                await refreshTokenRevoker.RevokeAllAsync(token.UserId, now);
             }
 
             throw new UnauthorizedException(InvalidRefreshTokenMessage);
@@ -85,7 +86,7 @@ public class SessionService(
         catch (DbUpdateConcurrencyException)
         {
             // Hai request cùng dùng một token: request thua coi như dùng lại token đã bị thay (ADR 0002).
-            await RevokeAllAsync(token.UserId, now);
+            await refreshTokenRevoker.RevokeAllAsync(token.UserId, now);
             throw new UnauthorizedException(InvalidRefreshTokenMessage);
         }
 
@@ -108,7 +109,7 @@ public class SessionService(
         {
             // Một refresh song song vừa thay token này nên token mới (do request đó phát hành) vẫn còn sống;
             // logout phải thu hồi hết thay vì báo thành công giả.
-            await RevokeAllAsync(token.UserId, clock.UtcNow);
+            await refreshTokenRevoker.RevokeAllAsync(token.UserId, clock.UtcNow);
         }
     }
 
@@ -123,11 +124,4 @@ public class SessionService(
         var access = tokenService.CreateAccessToken(user);
         return new AuthResponse(access.Value, access.ExpiresAt, rawRefresh, refresh.ExpiresAt);
     }
-
-    /// <summary>Một câu UPDATE duy nhất nên cũng thu hồi được token vừa được request song song phát hành.</summary>
-    /// <summary>Cố ý không nhận CancellationToken: client ngắt kết nối cũng không được làm dở việc thu hồi.</summary>
-    private Task<int> RevokeAllAsync(Guid userId, DateTime now) =>
-        db.RefreshTokens
-            .Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), CancellationToken.None);
 }
