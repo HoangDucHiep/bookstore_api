@@ -16,6 +16,7 @@ public interface IAppDbContext
     DbSet<Author> Authors { get; }
     DbSet<Publisher> Publishers { get; }
     DbSet<Book> Books { get; }
+    DbSet<BookImage> BookImages { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 
