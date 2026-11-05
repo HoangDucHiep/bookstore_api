@@ -1,0 +1,13 @@
+using BookStore.Application.Common.Models;
+
+namespace BookStore.Application.Catalog.Books;
+
+public interface IBookService
+{
+    Task<PagedResult<BookListItemResponse>> ListAsync(CatalogListQuery query, CancellationToken cancellationToken);
+    Task<BookDetailResponse> GetAsync(Guid id, CancellationToken cancellationToken);
+    Task<BookDetailResponse> GetBySlugAsync(string slug, CancellationToken cancellationToken);
+    Task<BookDetailResponse> CreateAsync(BookRequest request, CancellationToken cancellationToken);
+    Task<BookDetailResponse> UpdateAsync(Guid id, BookRequest request, CancellationToken cancellationToken);
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken);
+}
