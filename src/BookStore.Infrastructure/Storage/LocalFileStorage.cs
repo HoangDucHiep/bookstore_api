@@ -11,7 +11,8 @@ public class LocalFileStorage : IFileStorage
 
     public LocalFileStorage(IOptions<StorageOptions> options, IHostEnvironment environment)
     {
-        RootPath = Path.GetFullPath(options.Value.Local.Path, environment.ContentRootPath);
+        // Bỏ dấu phân cách cuối để phép kiểm tra tiền tố trong Resolve không sai khi cấu hình là "uploads/".
+        RootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Value.Local.Path, environment.ContentRootPath));
         Directory.CreateDirectory(RootPath);
     }
 
@@ -21,8 +22,20 @@ public class LocalFileStorage : IFileStorage
     {
         var fullPath = Resolve(path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        await using var file = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await content.CopyToAsync(file, cancellationToken);
+        var created = false;
+        try
+        {
+            await using var file = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            created = true;
+            await content.CopyToAsync(file, cancellationToken);
+        }
+        catch
+        {
+            // Không để lại file ghi dở; chỉ xóa file do chính lần ghi này tạo ra.
+            if (created)
+                File.Delete(fullPath);
+            throw;
+        }
         return $"{PublicBasePath}/{path.Replace('\\', '/').TrimStart('/')}";
     }
 

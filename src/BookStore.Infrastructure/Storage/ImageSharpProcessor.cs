@@ -11,16 +11,23 @@ public class ImageSharpProcessor : IImageProcessor
     public const int MaxLongSide = 1200;
     public const int ThumbnailLongSide = 300;
 
-    // Chặn "decompression bomb": file nhỏ nhưng giải nén ra hàng trăm triệu pixel.
-    private const long MaxPixels = 40_000_000;
+    // Chặn "decompression bomb": file nhỏ nhưng giải nén ra hàng chục triệu pixel (16 MP đủ cho ảnh bìa sách).
+    private const long MaxPixels = 16_000_000;
+
+    // Decode ảnh lớn tốn nhiều RAM/CPU nên chỉ cho vài ảnh xử lý cùng lúc; request còn lại chờ lượt.
+    private static readonly SemaphoreSlim Gate = new(2, 2);
 
     public async Task<ProcessedImage> ProcessAsync(byte[] content, CancellationToken cancellationToken)
     {
+        await Gate.WaitAsync(cancellationToken);
         try
         {
             var info = Image.Identify(content);
             if (info.Width * (long)info.Height > MaxPixels)
-                throw Invalid("Kích thước ảnh quá lớn.");
+                throw Invalid("Kích thước ảnh quá lớn (tối đa 16 megapixel).");
+            // Chủ ý từ chối ảnh động/nhiều khung hình thay vì lặng lẽ lấy khung đầu, vì ảnh bìa sách không cần động.
+            if (info.FrameMetadataCollection.Count > 1)
+                throw Invalid("Không hỗ trợ ảnh động hoặc ảnh nhiều khung hình.");
 
             using var image = Image.Load(content);
             image.Mutate(x => x.AutoOrient());
@@ -37,6 +44,10 @@ public class ImageSharpProcessor : IImageProcessor
         catch (Exception ex) when (ex is UnknownImageFormatException or InvalidImageContentException or ImageFormatException)
         {
             throw Invalid("Không đọc được nội dung ảnh (file hỏng hoặc không phải ảnh).");
+        }
+        finally
+        {
+            Gate.Release();
         }
     }
 

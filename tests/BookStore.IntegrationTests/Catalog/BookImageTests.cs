@@ -110,6 +110,12 @@ public class BookImageTests(PostgresFixture postgres) : CatalogApiTestBase(postg
         var served = await Client.GetAsync(image.Url);
         served.StatusCode.Should().Be(HttpStatusCode.OK);
         served.Content.Headers.ContentType!.MediaType.Should().Be("image/webp");
+        served.Headers.CacheControl!.Public.Should().BeTrue();
+        served.Headers.CacheControl.MaxAge.Should().BePositive();
+
+        var location = response.Headers.Location!.ToString();
+        var listed = await (await SendAsync(HttpMethod.Get, location, admin)).Content.ReadFromJsonAsync<List<BookImageResponse>>();
+        listed.Should().ContainSingle().Which.Should().Be(image);
     }
 
     [Fact]
