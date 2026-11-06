@@ -22,9 +22,16 @@ jobs:
 
       - name: Build
         run: dotnet build --no-restore --configuration Release
+        env:
+          SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
 
       - name: Test
         run: dotnet test --no-build --configuration Release
+        env:
+          SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
 
       - name: Docker build
-        run: docker build -t bookstore-api:ci .
+        run: docker build --secret id=sixlabors,env=SixLaborsLicenseKey -t bookstore-api:ci .
+        env:
+          DOCKER_BUILDKIT: 1
+          SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
