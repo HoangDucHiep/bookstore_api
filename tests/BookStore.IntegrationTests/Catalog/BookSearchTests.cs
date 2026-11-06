@@ -158,6 +158,25 @@ public class BookSearchTests(PostgresFixture postgres) : CatalogApiTestBase(post
     }
 
     [Fact]
+    public async Task InStockFilter_TreatsDiscontinuedBookAsNotInStock()
+    {
+        var admin = await LoginAsAdminAsync();
+        var cat = await CreateCategoryAsync(admin, "Văn học");
+        var pub = await CreatePublisherAsync(admin, "NXB Văn học");
+        var author = await CreateAuthorAsync(admin, "Tác giả");
+
+        var available = await CreateBookAsync(admin, "Còn bán", cat.Id, pub.Id, [author.Id], stock: 5);
+        var soldOut = await CreateBookAsync(admin, "Hết hàng", cat.Id, pub.Id, [author.Id], stock: 0);
+        var discontinued = await CreateBookAsync(admin, "Ngừng kinh doanh", cat.Id, pub.Id, [author.Id], stock: 7, isDiscontinued: true);
+
+        (await GetBooksAsync("inStock=true")).Items.Select(b => b.Id).Should().Equal(available.Id);
+        (await GetBooksAsync("inStock=false")).Items.Select(b => b.Id)
+            .Should().BeEquivalentTo([soldOut.Id, discontinued.Id]);
+        (await GetBooksAsync()).Items.Select(b => b.Id)
+            .Should().BeEquivalentTo([available.Id, soldOut.Id, discontinued.Id]);
+    }
+
+    [Fact]
     public async Task FilterAndSortByPrice_UsesSellingPrice()
     {
         var admin = await LoginAsAdminAsync();

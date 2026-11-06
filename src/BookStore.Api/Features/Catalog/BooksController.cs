@@ -8,7 +8,7 @@ namespace BookStore.Api.Features.Catalog;
 [Route("api/v1/books")]
 public class BooksController(IBookService bookService) : ControllerBase
 {
-    /// <summary>Tìm kiếm, lọc, sắp xếp và phân trang sách công khai (không gồm sách đã xóa; sách ngừng bán vẫn hiển thị kèm cờ isDiscontinued).</summary>
+    /// <summary>Tìm kiếm, lọc, sắp xếp và phân trang sách công khai (không gồm sách đã xóa; sách ngừng bán vẫn hiển thị kèm cờ isDiscontinued). Tham số inStock=true chỉ lấy sách còn tồn kho và chưa ngừng kinh doanh; inStock=false lấy sách hết hàng hoặc đã ngừng kinh doanh.</summary>
     [HttpGet]
     [ProducesResponseType<PagedResult<BookListItemResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
