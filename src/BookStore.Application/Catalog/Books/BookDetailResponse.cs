@@ -1,3 +1,5 @@
+using BookStore.Application.Catalog.Books.Images;
+
 namespace BookStore.Application.Catalog.Books;
 
 public record BookDetailResponse(
@@ -19,5 +21,6 @@ public record BookDetailResponse(
     BookCategoryResponse Category,
     BookPublisherResponse Publisher,
     IReadOnlyList<BookAuthorResponse> Authors,
+    IReadOnlyList<BookImageResponse> Images,
     DateTime CreatedAt,
     DateTime UpdatedAt);

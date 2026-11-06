@@ -5,6 +5,7 @@ using BookStore.Infrastructure.Common;
 using BookStore.Infrastructure.Email;
 using BookStore.Infrastructure.HealthChecks;
 using BookStore.Infrastructure.Persistence;
+using BookStore.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,7 +37,21 @@ public static class DependencyInjection
         services.Configure<AdminOptions>(config.GetSection(AdminOptions.SectionName));
         services.AddScoped<AdminSeeder>();
         services.AddHostedService<AdminSeedHostedService>();
+        services.AddStorage(config);
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
         return services;
+    }
+
+    // Chọn IFileStorage theo Storage:Provider; provider lạ thì dừng ngay khi khởi động thay vì lỗi lúc upload.
+    private static void AddStorage(this IServiceCollection services, IConfiguration config)
+    {
+        services.Configure<StorageOptions>(config.GetSection(StorageOptions.SectionName));
+        var provider = config[$"{StorageOptions.SectionName}:Provider"] ?? StorageOptions.LocalProvider;
+        if (!string.Equals(provider, StorageOptions.LocalProvider, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Storage:Provider \"{provider}\" không được hỗ trợ (hiện chỉ có \"{StorageOptions.LocalProvider}\").");
+
+        services.AddSingleton<LocalFileStorage>();
+        services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>());
+        services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
     }
 }
