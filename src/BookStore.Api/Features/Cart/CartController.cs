@@ -9,8 +9,7 @@ namespace BookStore.Api.Features.Cart;
 [Route("api/v1/cart")]
 public class CartController(ICartService cartService) : ControllerBase
 {
-    /// <summary>Xem giỏ hàng hiện tại của tôi; item ngừng bán, đã xóa hoặc vượt tồn kho bị đánh dấu không hợp lệ và loại khỏi tạm tính.</summary>
-    /// <param name="couponCode">Mã coupon (tùy chọn, không phân biệt hoa thường) để xem trước giảm giá trên subtotal của các item hợp lệ; chưa dùng coupon.</param>
+    /// <summary>Xem giỏ hàng hiện tại của tôi; item ngừng bán, đã xóa hoặc vượt tồn kho bị đánh dấu không hợp lệ và loại khỏi tạm tính. Truyền couponCode (không phân biệt hoa thường) để xem trước giảm giá trên subtotal đó, chưa dùng coupon.</summary>
     [HttpGet]
     [ProducesResponseType<CartResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
