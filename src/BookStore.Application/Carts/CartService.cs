@@ -12,7 +12,7 @@ public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock cloc
 {
     private const string UniqueViolation = "23505";
 
-    public async Task<CartResponse> GetAsync(string? couponCode, CancellationToken cancellationToken)
+    public async Task<CartResponse> GetWithCouponAsync(string? couponCode, CancellationToken cancellationToken)
     {
         var cart = await GetAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(couponCode))

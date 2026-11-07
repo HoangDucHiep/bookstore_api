@@ -14,7 +14,7 @@ public class CartController(ICartService cartService) : ControllerBase
     [ProducesResponseType<CartResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetAsync([FromQuery] string? couponCode, CancellationToken cancellationToken) =>
-        Ok(await cartService.GetAsync(couponCode, cancellationToken));
+        Ok(await cartService.GetWithCouponAsync(couponCode, cancellationToken));
 
     /// <summary>Thêm sách vào giỏ hàng (nếu đã có thì cộng dồn số lượng); từ chối nếu vượt tồn kho hoặc sách ngừng bán/đã xóa.</summary>
     [HttpPost("items")]
