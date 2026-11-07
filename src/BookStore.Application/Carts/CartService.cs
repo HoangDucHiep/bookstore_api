@@ -74,51 +74,67 @@ public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock cloc
 
     public async Task<CartResponse> AddItemAsync(AddCartItemRequest request, CancellationToken cancellationToken)
     {
+        await PutItemAsync(request.BookId, request.Quantity, incrementExisting: true, cancellationToken);
+        return await GetAsync(cancellationToken);
+    }
+
+    // Idempotent: sách đã có trong giỏ thì giữ nguyên số lượng (không cộng dồn), nên gọi lại sau lỗi một phần vẫn an toàn.
+    public async Task<CartResponse> EnsureItemAsync(Guid bookId, int quantity, CancellationToken cancellationToken)
+    {
+        await PutItemAsync(bookId, quantity, incrementExisting: false, cancellationToken);
+        return await GetAsync(cancellationToken);
+    }
+
+    // Dùng chung cho AddItem (cộng dồn) và EnsureItem (giữ nguyên): cùng quy tắc tồn kho, giới hạn, ngừng bán/đã xóa.
+    private async Task PutItemAsync(Guid bookId, int quantity, bool incrementExisting, CancellationToken cancellationToken)
+    {
         var userId = RequireUserId();
 
-        var preview = await LoadBookStateAsync(request.BookId, includeDeleted: false, cancellationToken)
+        var preview = await LoadBookStateAsync(bookId, includeDeleted: false, cancellationToken)
                       ?? throw new NotFoundException("Không tìm thấy sách.");
-        EnsureCanHoldQuantity(preview.IsDiscontinued, preview.Stock, request.Quantity,
+        EnsureCanHoldQuantity(preview.IsDiscontinued, preview.Stock, quantity,
             "Sách đã ngừng bán, không thể thêm vào giỏ hàng.");
 
         await EnsureCartExistsAsync(userId, cancellationToken);
 
-        await using (var transaction = await db.BeginTransactionAsync(cancellationToken))
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
+        var cart = await LockCartAsync(userId, cancellationToken)
+                   ?? throw new NotFoundException("Không tìm thấy giỏ hàng.");
+
+        var book = await LoadBookStateAsync(bookId, includeDeleted: false, cancellationToken)
+                   ?? throw new NotFoundException("Không tìm thấy sách.");
+
+        var existing = await db.CartItems
+            .SingleOrDefaultAsync(i => i.CartId == cart.Id && i.BookId == bookId, cancellationToken);
+
+        var newQuantity = existing is null ? quantity
+            : incrementExisting ? existing.Quantity + quantity
+            : existing.Quantity;
+        EnsureCanHoldQuantity(book.IsDiscontinued, book.Stock, newQuantity,
+            "Sách đã ngừng bán, không thể thêm vào giỏ hàng.");
+
+        // Đã có sẵn và không cần cộng dồn: không có gì để ghi, dispose transaction sẽ rollback.
+        if (existing is not null && !incrementExisting)
+            return;
+
+        var now = clock.UtcNow;
+        if (existing is null)
+            db.CartItems.Add(CartItem.Create(cart.Id, bookId, newQuantity, now));
+        else
+            existing.SetQuantity(newQuantity, now);
+
+        cart.Touch(now);
+
+        try
         {
-            var cart = await LockCartAsync(userId, cancellationToken)
-                       ?? throw new NotFoundException("Không tìm thấy giỏ hàng.");
-
-            var book = await LoadBookStateAsync(request.BookId, includeDeleted: false, cancellationToken)
-                       ?? throw new NotFoundException("Không tìm thấy sách.");
-
-            var existing = await db.CartItems
-                .SingleOrDefaultAsync(i => i.CartId == cart.Id && i.BookId == request.BookId, cancellationToken);
-
-            var newQuantity = existing is null ? request.Quantity : existing.Quantity + request.Quantity;
-            EnsureCanHoldQuantity(book.IsDiscontinued, book.Stock, newQuantity,
-                "Sách đã ngừng bán, không thể thêm vào giỏ hàng.");
-
-            var now = clock.UtcNow;
-            if (existing is null)
-                db.CartItems.Add(CartItem.Create(cart.Id, request.BookId, newQuantity, now));
-            else
-                existing.SetQuantity(newQuantity, now);
-
-            cart.Touch(now);
-
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
-            {
-                throw new ConflictException("Sách vừa được thêm vào giỏ bởi một yêu cầu khác, vui lòng thử lại.");
-            }
-
-            await transaction.CommitAsync(cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            throw new ConflictException("Sách vừa được thêm vào giỏ bởi một yêu cầu khác, vui lòng thử lại.");
         }
 
-        return await GetAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<CartResponse> UpdateItemQuantityAsync(
