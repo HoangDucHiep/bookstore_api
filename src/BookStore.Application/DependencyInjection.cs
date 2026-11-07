@@ -8,6 +8,7 @@ using BookStore.Application.Catalog.Categories;
 using BookStore.Application.Catalog.Publishers;
 using BookStore.Application.Coupons;
 using BookStore.Application.Profile;
+using BookStore.Application.Wishlist;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ICartService, CartService>();
         services.AddScoped<ICouponService, CouponService>();
         services.AddScoped<ICouponPreviewService, CouponPreviewService>();
+        services.AddScoped<IWishlistService, WishlistService>();
         return services;
     }
 }
