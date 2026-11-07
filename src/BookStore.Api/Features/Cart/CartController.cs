@@ -10,11 +10,12 @@ namespace BookStore.Api.Features.Cart;
 public class CartController(ICartService cartService) : ControllerBase
 {
     /// <summary>Xem giỏ hàng hiện tại của tôi; item ngừng bán, đã xóa hoặc vượt tồn kho bị đánh dấu không hợp lệ và loại khỏi tạm tính.</summary>
+    /// <param name="couponCode">Mã coupon (tùy chọn, không phân biệt hoa thường) để xem trước giảm giá trên subtotal của các item hợp lệ; chưa dùng coupon.</param>
     [HttpGet]
     [ProducesResponseType<CartResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetAsync(CancellationToken cancellationToken) =>
-        Ok(await cartService.GetAsync(cancellationToken));
+    public async Task<IActionResult> GetAsync([FromQuery] string? couponCode, CancellationToken cancellationToken) =>
+        Ok(await cartService.GetAsync(couponCode, cancellationToken));
 
     /// <summary>Thêm sách vào giỏ hàng (nếu đã có thì cộng dồn số lượng); từ chối nếu vượt tồn kho hoặc sách ngừng bán/đã xóa.</summary>
     [HttpPost("items")]
