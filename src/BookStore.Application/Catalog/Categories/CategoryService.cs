@@ -6,21 +6,26 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookStore.Application.Catalog.Categories;
 
-public class CategoryService(IAppDbContext db, IClock clock) : ICategoryService
+public class CategoryService(IAppDbContext db, IClock clock, ICatalogCache cache) : ICategoryService
 {
     public Task<PagedResult<CategoryResponse>> ListAsync(CatalogListQuery query, CancellationToken cancellationToken)
     {
-        var categories = db.Categories.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(query.Search))
+        var term = query.Search?.Trim().ToLowerInvariant() ?? "";
+        var key = $"list:p{query.Page}:s{query.PageSize}:q{Uri.EscapeDataString(term)}";
+        return cache.GetOrCreateAsync(CatalogCacheRegion.Categories, key, async ct =>
         {
-            var term = query.Search.Trim().ToLowerInvariant();
-            categories = categories.Where(c => c.Name.ToLower().Contains(term) || c.Slug.Contains(term));
-        }
+            var categories = db.Categories.AsNoTracking();
+            if (term.Length > 0)
+                categories = categories.Where(c => c.Name.ToLower().Contains(term) || c.Slug.Contains(term));
 
-        return categories
-            .OrderBy(c => c.Name).ThenBy(c => c.Id)
-            .Select(c => new CategoryResponse(c.Id, c.Name, c.Slug, c.ParentId, c.CreatedAt, c.UpdatedAt))
-            .ToPagedResultAsync(query, cancellationToken);
+            var result = await categories
+                .OrderBy(c => c.Name).ThenBy(c => c.Id)
+                .Select(c => new CategoryResponse(c.Id, c.Name, c.Slug, c.ParentId, c.CreatedAt, c.UpdatedAt))
+                .ToPagedResultAsync(query, ct);
+
+            return new PagedResult<CategoryResponse>(
+                Array.AsReadOnly(result.Items.ToArray()), result.Page, result.PageSize, result.TotalCount);
+        }, cancellationToken);
     }
 
     public async Task<CategoryResponse> GetAsync(Guid id, CancellationToken cancellationToken) =>
@@ -39,6 +44,7 @@ public class CategoryService(IAppDbContext db, IClock clock) : ICategoryService
         var category = Category.Create(name, slug, request.ParentId, clock.UtcNow);
         db.Categories.Add(category);
         await SaveWithConflictHandlingAsync(cancellationToken);
+        InvalidateCaches();
         return ToResponse(category);
     }
 
@@ -53,6 +59,7 @@ public class CategoryService(IAppDbContext db, IClock clock) : ICategoryService
 
         category.Update(name, slug, request.ParentId, clock.UtcNow);
         await SaveWithConflictHandlingAsync(cancellationToken);
+        InvalidateCaches();
         return ToResponse(category);
     }
 
@@ -73,6 +80,13 @@ public class CategoryService(IAppDbContext db, IClock clock) : ICategoryService
         {
             throw new ConflictException("Không thể xóa danh mục đang được sử dụng.");
         }
+        InvalidateCaches();
+    }
+
+    private void InvalidateCaches()
+    {
+        cache.Invalidate(CatalogCacheRegion.Categories);
+        cache.Invalidate(CatalogCacheRegion.Books);
     }
 
     // currentSlug != null nghĩa là đang cập nhật: slug trống thì giữ slug cũ để không vỡ URL công khai khi đổi tên.

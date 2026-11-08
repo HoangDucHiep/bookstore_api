@@ -1,8 +1,10 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using BookStore.Application.Auth;
+using BookStore.Application.Catalog;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Infrastructure.Auth;
+using BookStore.Infrastructure.Caching;
 using BookStore.Infrastructure.Common;
 using BookStore.Infrastructure.Email;
 using BookStore.Infrastructure.HealthChecks;
@@ -39,6 +41,9 @@ public static class DependencyInjection
         services.Configure<AdminOptions>(config.GetSection(AdminOptions.SectionName));
         services.AddScoped<AdminSeeder>();
         services.AddHostedService<AdminSeedHostedService>();
+        services.AddMemoryCache();
+        services.Configure<CatalogCacheOptions>(config.GetSection(CatalogCacheOptions.SectionName));
+        services.AddSingleton<ICatalogCache, MemoryCatalogCache>();
         services.AddStorage(config);
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
         return services;
