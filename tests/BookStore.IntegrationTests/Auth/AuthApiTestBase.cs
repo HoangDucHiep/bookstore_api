@@ -26,6 +26,8 @@ public abstract partial class AuthApiTestBase(PostgresFixture postgres) : IAsync
 
     protected virtual IReadOnlyDictionary<string, string> ExtraSettings => new Dictionary<string, string>();
 
+    protected virtual void ConfigureExtraServices(IServiceCollection services) { }
+
     public async Task InitializeAsync()
     {
         Db = await TestDatabase.CreateAsync(postgres.ConnectionString);
@@ -42,6 +44,7 @@ public abstract partial class AuthApiTestBase(PostgresFixture postgres) : IAsync
                 foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
                                                       && d.ImplementationType == typeof(EmailOutboxWorker)).ToList())
                     services.Remove(d);
+                ConfigureExtraServices(services);
             });
         });
         Client = _factory.CreateClient();
