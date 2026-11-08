@@ -42,13 +42,24 @@ public class Order
 
     public IReadOnlyCollection<OrderItem> Items => _items;
 
-    /// <summary>COD: tạo đơn Processing + Unpaid ngay (không có bước admin xác nhận).</summary>
-    public static Order PlaceCod(
-        string orderNumber, Guid userId, IReadOnlyCollection<OrderLine> lines, decimal discountAmount, decimal shippingFee,
-        Guid? couponId, string? couponCode, ShippingAddressSnapshot address, string? note, DateTime now)
+    /// <summary>
+    /// Gán mã đơn đúng một lần. Tách khỏi <see cref="PlaceCod"/> vì mã lấy từ bộ đếm có khóa giữ tới commit,
+    /// nên checkout chỉ lấy nó ở bước cuối cùng.
+    /// </summary>
+    public void AssignOrderNumber(string orderNumber)
     {
         if (string.IsNullOrWhiteSpace(orderNumber))
             throw new DomainException("Mã đơn không được để trống.");
+        if (OrderNumber.Length != 0)
+            throw new DomainException("Đơn đã có mã.");
+        OrderNumber = orderNumber;
+    }
+
+    /// <summary>COD: tạo đơn Processing + Unpaid ngay (không có bước admin xác nhận).</summary>
+    public static Order PlaceCod(
+        Guid userId, IReadOnlyCollection<OrderLine> lines, decimal discountAmount, decimal shippingFee,
+        Guid? couponId, string? couponCode, ShippingAddressSnapshot address, string? note, DateTime now)
+    {
         if (userId == Guid.Empty)
             throw new DomainException("Người dùng không hợp lệ.");
         if (lines.Count == 0)
@@ -69,7 +80,6 @@ public class Order
         var order = new Order
         {
             Id = Guid.NewGuid(),
-            OrderNumber = orderNumber,
             UserId = userId,
             Status = OrderStatus.Processing,
             PaymentMethod = PaymentMethod.COD,

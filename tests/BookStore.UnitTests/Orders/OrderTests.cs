@@ -16,7 +16,7 @@ public class OrderTests
     private static Order Place(
         IReadOnlyCollection<OrderLine>? lines = null, decimal discount = 0m, decimal shipping = 30_000m,
         Guid? couponId = null, string? couponCode = null, string? note = null) =>
-        Order.PlaceCod("BK20261128-0001", Guid.NewGuid(), lines ?? [Line()], discount, shipping, couponId, couponCode, Address, note, Now);
+        Order.PlaceCod(Guid.NewGuid(), lines ?? [Line()], discount, shipping, couponId, couponCode, Address, note, Now);
 
     [Fact]
     public void PlaceCod_ValidInput_IsProcessingAndUnpaidWithServerTotals()
@@ -41,6 +41,19 @@ public class OrderTests
 
         order.Total.Should().Be(270_000m);
         order.CouponCode.Should().Be("SALE10");
+    }
+
+    [Fact]
+    public void AssignOrderNumber_WorksOnceOnly()
+    {
+        var order = Place();
+        order.OrderNumber.Should().BeEmpty();
+
+        order.AssignOrderNumber("BK20261128-0001");
+
+        order.OrderNumber.Should().Be("BK20261128-0001");
+        FluentActions.Invoking(() => order.AssignOrderNumber("BK20261128-0002")).Should().Throw<DomainException>();
+        FluentActions.Invoking(() => Place().AssignOrderNumber(" ")).Should().Throw<DomainException>();
     }
 
     [Fact]
