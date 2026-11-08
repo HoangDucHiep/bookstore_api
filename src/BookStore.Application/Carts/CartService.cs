@@ -2,14 +2,26 @@ using System.Data.Common;
 using BookStore.Application.Catalog.Books;
 using BookStore.Application.Common.Exceptions;
 using BookStore.Application.Common.Interfaces;
+using BookStore.Application.Coupons;
 using BookStore.Domain.Shopping;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookStore.Application.Carts;
 
-public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock clock) : ICartService
+public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock clock, ICouponPreviewService couponPreview) : ICartService
 {
     private const string UniqueViolation = "23505";
+
+    public async Task<CartResponse> GetWithCouponAsync(string? couponCode, CancellationToken cancellationToken)
+    {
+        var cart = await GetAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(couponCode))
+            return cart;
+
+        // Subtotal chỉ tính từ các dòng hợp lệ trong DB, không nhận từ client.
+        var preview = await couponPreview.PreviewAsync(couponCode, cart.Subtotal, RequireUserId(), cancellationToken);
+        return cart with { CouponPreview = preview };
+    }
 
     public async Task<CartResponse> GetAsync(CancellationToken cancellationToken)
     {
