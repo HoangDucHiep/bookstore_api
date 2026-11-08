@@ -83,4 +83,34 @@ public class ImageSharpProcessorTests
 
         results.Should().HaveCount(8);
     }
+
+    [Fact]
+    public async Task ProcessSingleAsync_LargeImage_ResizesLongSideToRequestedMaxAsWebp()
+    {
+        var result = await _processor.ProcessSingleAsync(TestImages.Png(2000, 1000), 512, CancellationToken.None);
+
+        var image = Image.Identify(result);
+        image.Metadata.DecodedImageFormat.Should().BeOfType<WebpFormat>();
+        (image.Width, image.Height).Should().Be((512, 256));
+    }
+
+    [Fact]
+    public async Task ProcessSingleAsync_SmallImage_IsNotUpscaled()
+    {
+        var result = await _processor.ProcessSingleAsync(TestImages.Jpeg(120, 90), 512, CancellationToken.None);
+
+        var image = Image.Identify(result);
+        image.Metadata.DecodedImageFormat.Should().BeOfType<WebpFormat>();
+        (image.Width, image.Height).Should().Be((120, 90));
+    }
+
+    [Fact]
+    public async Task ProcessSingleAsync_AnimatedImage_IsRejected()
+    {
+        var animated = TestImages.AnimatedWebp();
+
+        var act = () => _processor.ProcessSingleAsync(animated, 512, CancellationToken.None);
+
+        await act.Should().ThrowAsync<ValidationException>();
+    }
 }

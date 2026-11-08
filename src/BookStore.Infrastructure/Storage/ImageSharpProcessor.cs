@@ -17,7 +17,26 @@ public class ImageSharpProcessor : IImageProcessor
     // Decode ảnh lớn tốn nhiều RAM/CPU nên chỉ cho vài ảnh xử lý cùng lúc; request còn lại chờ lượt.
     private static readonly SemaphoreSlim Gate = new(2, 2);
 
-    public async Task<ProcessedImage> ProcessAsync(byte[] content, CancellationToken cancellationToken)
+    public Task<ProcessedImage> ProcessAsync(byte[] content, CancellationToken cancellationToken) =>
+        WithValidatedImageAsync(content, async (image, ct) =>
+        {
+            ResizeIfLarger(image, MaxLongSide);
+            var main = await EncodeAsync(image, ct);
+
+            ResizeIfLarger(image, ThumbnailLongSide);
+            var thumbnail = await EncodeAsync(image, ct);
+            return new ProcessedImage(main, thumbnail);
+        }, cancellationToken);
+
+    public Task<byte[]> ProcessSingleAsync(byte[] content, int maxLongSide, CancellationToken cancellationToken) =>
+        WithValidatedImageAsync(content, async (image, ct) =>
+        {
+            ResizeIfLarger(image, maxLongSide);
+            return await EncodeAsync(image, ct);
+        }, cancellationToken);
+
+    private static async Task<T> WithValidatedImageAsync<T>(
+        byte[] content, Func<Image, CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         await Gate.WaitAsync(cancellationToken);
         try
@@ -25,7 +44,7 @@ public class ImageSharpProcessor : IImageProcessor
             var info = Image.Identify(content);
             if (info.Width * (long)info.Height > MaxPixels)
                 throw Invalid("Kích thước ảnh quá lớn (tối đa 16 megapixel).");
-            // Chủ ý từ chối ảnh động/nhiều khung hình thay vì lặng lẽ lấy khung đầu, vì ảnh bìa sách không cần động.
+            // Chủ ý từ chối ảnh động/nhiều khung hình thay vì lặng lẽ lấy khung đầu, vì ảnh bìa/avatar không cần động.
             if (info.FrameMetadataCollection.Count > 1)
                 throw Invalid("Không hỗ trợ ảnh động hoặc ảnh nhiều khung hình.");
 
@@ -33,13 +52,7 @@ public class ImageSharpProcessor : IImageProcessor
             image.Mutate(x => x.AutoOrient());
             // Bỏ metadata (EXIF có thể chứa vị trí GPS của người chụp).
             image.Metadata.ExifProfile = null;
-
-            ResizeIfLarger(image, MaxLongSide);
-            var main = await EncodeAsync(image, cancellationToken);
-
-            ResizeIfLarger(image, ThumbnailLongSide);
-            var thumbnail = await EncodeAsync(image, cancellationToken);
-            return new ProcessedImage(main, thumbnail);
+            return await work(image, cancellationToken);
         }
         catch (Exception ex) when (ex is UnknownImageFormatException or InvalidImageContentException or ImageFormatException)
         {
