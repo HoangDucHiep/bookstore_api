@@ -1,0 +1,101 @@
+using BookStore.Domain.Common;
+
+namespace BookStore.Domain.Orders;
+
+/// <summary>
+/// Cam kết mua hàng của một Customer. Mọi số tiền là đồng nguyên và do server chốt:
+/// <c>Total = Subtotal - DiscountAmount + ShippingFee</c>. Chuyển trạng thái (hủy, giao, hoàn tất) thuộc các ticket sau.
+/// </summary>
+public class Order
+{
+    public const int NoteMaxLength = 500;
+
+    private readonly List<OrderItem> _items = [];
+
+    private Order() { }
+
+    public Guid Id { get; private set; }
+    public string OrderNumber { get; private set; } = "";
+    public Guid UserId { get; private set; }
+    public OrderStatus Status { get; private set; }
+    public PaymentMethod PaymentMethod { get; private set; }
+    public PaymentStatus PaymentStatus { get; private set; }
+    public decimal Subtotal { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public decimal ShippingFee { get; private set; }
+    public decimal Total { get; private set; }
+    public Guid? CouponId { get; private set; }
+    public string? CouponCode { get; private set; }
+    public string ReceiverName { get; private set; } = "";
+    public string ReceiverPhone { get; private set; } = "";
+    public string Province { get; private set; } = "";
+    public string District { get; private set; } = "";
+    public string Ward { get; private set; } = "";
+    public string Street { get; private set; } = "";
+    public string? Note { get; private set; }
+    public DateTime? ExpiresAt { get; private set; }
+    public DateTime? PaidAt { get; private set; }
+    public DateTime? CancelledAt { get; private set; }
+    public string? CancelReason { get; private set; }
+    public DateTime CreatedAt { get; private set; }
+    public DateTime UpdatedAt { get; private set; }
+
+    public IReadOnlyCollection<OrderItem> Items => _items;
+
+    /// <summary>COD: tạo đơn Processing + Unpaid ngay (không có bước admin xác nhận).</summary>
+    public static Order PlaceCod(
+        string orderNumber, Guid userId, IReadOnlyCollection<OrderLine> lines, decimal discountAmount, decimal shippingFee,
+        Guid? couponId, string? couponCode, ShippingAddressSnapshot address, string? note, DateTime now)
+    {
+        if (string.IsNullOrWhiteSpace(orderNumber))
+            throw new DomainException("Mã đơn không được để trống.");
+        if (userId == Guid.Empty)
+            throw new DomainException("Người dùng không hợp lệ.");
+        if (lines.Count == 0)
+            throw new DomainException("Đơn hàng phải có ít nhất một sản phẩm.");
+        if (lines.Select(l => l.BookId).Distinct().Count() != lines.Count)
+            throw new DomainException("Mỗi sách chỉ được xuất hiện một lần trong đơn.");
+        if (discountAmount < 0 || shippingFee < 0)
+            throw new DomainException("Giảm giá và phí ship không được âm.");
+        if (discountAmount != decimal.Truncate(discountAmount) || shippingFee != decimal.Truncate(shippingFee))
+            throw new DomainException("Số tiền phải là số đồng nguyên.");
+        if ((couponId is null) != (couponCode is null))
+            throw new DomainException("Coupon phải có đủ cả id và mã, hoặc không có cả hai.");
+        if (couponId is null && discountAmount != 0)
+            throw new DomainException("Chỉ đơn có coupon mới được giảm giá.");
+        if (note is { Length: > NoteMaxLength })
+            throw new DomainException($"Ghi chú tối đa {NoteMaxLength} ký tự.");
+
+        var order = new Order
+        {
+            Id = Guid.NewGuid(),
+            OrderNumber = orderNumber,
+            UserId = userId,
+            Status = OrderStatus.Processing,
+            PaymentMethod = PaymentMethod.COD,
+            PaymentStatus = PaymentStatus.Unpaid,
+            ShippingFee = shippingFee,
+            DiscountAmount = discountAmount,
+            CouponId = couponId,
+            CouponCode = couponCode,
+            ReceiverName = address.ReceiverName,
+            ReceiverPhone = address.Phone,
+            Province = address.Province,
+            District = address.District,
+            Ward = address.Ward,
+            Street = address.Street,
+            Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        foreach (var line in lines)
+            order._items.Add(OrderItem.Create(order.Id, line.BookId, line.BookTitle, line.UnitPrice, line.Quantity));
+
+        order.Subtotal = order._items.Sum(i => i.LineTotal);
+        if (discountAmount > order.Subtotal)
+            throw new DomainException("Giảm giá không được vượt quá tạm tính.");
+        order.Total = order.Subtotal - discountAmount + shippingFee;
+        return order;
+    }
+}
