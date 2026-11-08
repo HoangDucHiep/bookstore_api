@@ -4,6 +4,7 @@ using BookStore.Api.Middleware;
 using BookStore.Api.Validation;
 using BookStore.Application;
 using BookStore.Application.Auth;
+using BookStore.Application.Orders;
 using BookStore.Infrastructure;
 using BookStore.Infrastructure.Storage;
 using Microsoft.AspNetCore.StaticFiles;
@@ -20,6 +21,11 @@ builder.Host.UseSerilog((context, services, logger) => logger
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+builder.Services.AddOptions<ShippingOptions>()
+    .Bind(builder.Configuration.GetSection(ShippingOptions.SectionName))
+    .Validate(o => o.Fee >= 0 && o.FreeThreshold >= 0 && o.Fee == decimal.Truncate(o.Fee) && o.FreeThreshold == decimal.Truncate(o.FreeThreshold),
+        "Shipping:Fee và Shipping:FreeThreshold phải là số đồng nguyên không âm.")
+    .ValidateOnStart();
 builder.Services.AddAppAuthentication();
 builder.Services.AddAppRateLimiting(builder.Configuration);
 builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>());

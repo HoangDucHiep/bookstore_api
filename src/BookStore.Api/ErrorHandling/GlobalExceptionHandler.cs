@@ -40,6 +40,12 @@ public class GlobalExceptionHandler(
             ? new ValidationProblemDetails(validation.Errors) { Status = status, Title = title, Detail = detail }
             : new ProblemDetails { Status = status, Title = title, Detail = detail };
 
+        if (exception is IProblemExtensions withExtensions)
+        {
+            foreach (var (key, value) in withExtensions.Extensions)
+                problem.Extensions[key] = value;
+        }
+
         httpContext.Response.StatusCode = status;
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
