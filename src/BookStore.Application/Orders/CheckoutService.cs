@@ -1,11 +1,13 @@
 using System.Globalization;
 using BookStore.Application.Carts;
+using BookStore.Application.Catalog;
 using BookStore.Application.Common.Exceptions;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Application.Coupons;
 using BookStore.Domain.Coupons;
 using BookStore.Domain.Orders;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace BookStore.Application.Orders;
@@ -19,7 +21,9 @@ public class CheckoutService(
     ICurrentUser currentUser,
     IClock clock,
     IEmailOutbox emailOutbox,
-    IOptions<ShippingOptions> shippingOptions) : ICheckoutService
+    IOptions<ShippingOptions> shippingOptions,
+    ICatalogCache catalogCache,
+    ILogger<CheckoutService> logger) : ICheckoutService
 {
     private const string OrderPlacedTemplate = "order-placed";
 
@@ -98,7 +102,22 @@ public class CheckoutService(
         // Không truyền token khi commit: hủy request đúng lúc này không được để lại trạng thái commit mập mờ.
         await transaction.CommitAsync(CancellationToken.None);
 
+        InvalidateBookCache();
         return OrderResponse.From(order);
+    }
+
+    // Tồn kho đã đổi nên danh sách sách đang cache (mới nhất, bán chạy, liên quan) phải đọc lại.
+    // Chỉ gọi sau commit; lỗi cache không được làm hỏng đơn đã tạo (cache tự hết hạn theo TTL).
+    private void InvalidateBookCache()
+    {
+        try
+        {
+            catalogCache.Invalidate(CatalogCacheRegion.Books);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Không invalidate được cache sách sau checkout.");
+        }
     }
 
     private sealed record CartLine(Guid BookId, int Quantity);
