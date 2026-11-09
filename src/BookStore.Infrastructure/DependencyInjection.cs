@@ -1,14 +1,17 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using BookStore.Application.Auth;
+using BookStore.Application.Catalog;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Infrastructure.Auth;
+using BookStore.Infrastructure.Caching;
 using BookStore.Infrastructure.Common;
 using BookStore.Infrastructure.Email;
 using BookStore.Infrastructure.HealthChecks;
 using BookStore.Infrastructure.Persistence;
 using BookStore.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -39,6 +42,16 @@ public static class DependencyInjection
         services.Configure<AdminOptions>(config.GetSection(AdminOptions.SectionName));
         services.AddScoped<AdminSeeder>();
         services.AddHostedService<AdminSeedHostedService>();
+        services.Configure<CatalogCacheOptions>(config.GetSection(CatalogCacheOptions.SectionName));
+        // MemoryCache riêng (có SizeLimit) cho catalog để không chung giới hạn với cache khác của ứng dụng.
+        services.AddKeyedSingleton<IMemoryCache>(CatalogCacheOptions.SectionName, (sp, _) =>
+            new MemoryCache(new MemoryCacheOptions
+            {
+                SizeLimit = Math.Max(1, sp.GetRequiredService<IOptions<CatalogCacheOptions>>().Value.MaxEntries),
+            }));
+        services.AddSingleton<ICatalogCache>(sp => new MemoryCatalogCache(
+            sp.GetRequiredKeyedService<IMemoryCache>(CatalogCacheOptions.SectionName),
+            sp.GetRequiredService<IOptions<CatalogCacheOptions>>()));
         services.AddStorage(config);
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
         return services;
