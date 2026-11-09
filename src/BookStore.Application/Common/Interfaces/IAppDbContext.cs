@@ -1,8 +1,10 @@
 using BookStore.Domain.Catalog;
 using BookStore.Domain.Coupons;
+using BookStore.Domain.Orders;
 using BookStore.Domain.Shopping;
 using BookStore.Domain.Users;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace BookStore.Application.Common.Interfaces;
@@ -24,6 +26,11 @@ public interface IAppDbContext
     DbSet<Coupon> Coupons { get; }
     DbSet<CouponUsage> CouponUsages { get; }
     DbSet<WishlistItem> WishlistItems { get; }
+    DbSet<Order> Orders { get; }
+    DbSet<OrderItem> OrderItems { get; }
+
+    /// <summary>Chỉ dành cho câu SQL có tham số mà LINQ không diễn đạt được (trừ kho kèm RETURNING, upsert bộ đếm mã đơn).</summary>
+    DatabaseFacade Database { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 

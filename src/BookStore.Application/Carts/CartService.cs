@@ -69,7 +69,7 @@ public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock cloc
         var items = rows.Select(r =>
         {
             var sellingPrice = r.DiscountPrice ?? r.Price;
-            var invalidReason = GetInvalidReason(r.IsDeleted, r.IsDiscontinued, r.Quantity, r.Stock);
+            var invalidReason = CartItemInvalidReasons.For(r.IsDeleted, r.IsDiscontinued, r.Quantity, r.Stock);
             var isValid = invalidReason is null;
             return new CartItemResponse(
                 r.Id, r.BookId, r.Title, r.Slug, r.Price, r.DiscountPrice, sellingPrice,
@@ -110,7 +110,7 @@ public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock cloc
         await EnsureCartExistsAsync(userId, cancellationToken);
 
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
-        var cart = await LockCartAsync(userId, cancellationToken)
+        var cart = await db.LockForUpdateAsync(userId, cancellationToken)
                    ?? throw new NotFoundException("Không tìm thấy giỏ hàng.");
 
         var book = await LoadBookStateAsync(bookId, includeDeleted: false, cancellationToken)
@@ -156,7 +156,7 @@ public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock cloc
 
         await using (var transaction = await db.BeginTransactionAsync(cancellationToken))
         {
-            var cart = await LockCartAsync(userId, cancellationToken)
+            var cart = await db.LockForUpdateAsync(userId, cancellationToken)
                        ?? throw new NotFoundException("Không tìm thấy sản phẩm trong giỏ hàng.");
 
             var item = await db.CartItems
@@ -230,12 +230,6 @@ public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock cloc
         }
     }
 
-    // Khóa dòng Cart của user để các thao tác thêm/cập nhật song song chạy tuần tự, tránh cộng dồn sai hoặc vượt tồn kho.
-    private Task<Domain.Shopping.Cart?> LockCartAsync(Guid userId, CancellationToken cancellationToken) =>
-        db.Carts
-            .FromSqlInterpolated($"""SELECT * FROM "Carts" WHERE "UserId" = {userId} FOR UPDATE""")
-            .SingleOrDefaultAsync(cancellationToken);
-
     private Guid RequireUserId() => currentUser.UserId ?? throw new UnauthorizedException("Chưa đăng nhập.");
 
     private sealed record BookState(bool IsDeleted, bool IsDiscontinued, int Stock);
@@ -257,17 +251,6 @@ public class CartService(IAppDbContext db, ICurrentUser currentUser, IClock cloc
             throw new BusinessRuleException($"Số lượng mỗi sách trong giỏ tối đa là {CartItem.MaxQuantity}.");
         if (quantity > stock)
             throw new ConflictException($"Số lượng yêu cầu ({quantity}) vượt quá tồn kho hiện tại ({stock}).");
-    }
-
-    private static string? GetInvalidReason(bool isDeleted, bool isDiscontinued, int quantity, int stock)
-    {
-        if (isDeleted)
-            return CartItemInvalidReasons.Deleted;
-        if (isDiscontinued)
-            return CartItemInvalidReasons.Discontinued;
-        if (quantity > stock)
-            return CartItemInvalidReasons.ExceedsStock;
-        return null;
     }
 
     private static bool IsUniqueViolation(DbUpdateException ex) =>
