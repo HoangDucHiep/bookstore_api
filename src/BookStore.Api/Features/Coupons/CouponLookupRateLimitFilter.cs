@@ -28,6 +28,7 @@ public class CouponLookupRateLimitFilter(CouponLookupLimiter limiter, ICurrentUs
             Status = StatusCodes.Status429TooManyRequests,
             Title = "Quá nhiều yêu cầu",
             Detail = "Bạn kiểm tra mã giảm giá quá nhanh, vui lòng thử lại sau ít phút.",
+            Extensions = { ["traceId"] = context.HttpContext.TraceIdentifier },
         })
         {
             StatusCode = StatusCodes.Status429TooManyRequests,
