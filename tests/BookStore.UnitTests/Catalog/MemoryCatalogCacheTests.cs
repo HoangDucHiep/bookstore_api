@@ -36,6 +36,11 @@ public class MemoryCatalogCacheTests
 
         cache.Invalidate(CatalogCacheRegion.Books);
 
+        // MemoryCache gỡ entry khi token bị hủy trên thread pool nên chờ ngắn thay vì kiểm tra ngay.
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (memory.GetCurrentStatistics()!.CurrentEntryCount > 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+
         memory.GetCurrentStatistics()!.CurrentEntryCount.Should().Be(0);
     }
 
