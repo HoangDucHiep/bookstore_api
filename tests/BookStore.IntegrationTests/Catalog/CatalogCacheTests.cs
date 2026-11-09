@@ -106,6 +106,35 @@ public class CatalogCacheTests(PostgresFixture postgres) : CatalogApiTestBase(po
     }
 
     [Fact]
+    public async Task CategoryList_SearchOrOutOfRangePage_BypassesCacheAndStaysFresh()
+    {
+        var admin = await LoginAsAdminAsync();
+        var (factory, client, counter) = CreateInstrumentedClient();
+        using var _ = factory;
+        using var __ = client;
+        var cat = await PostAsync<CategoryResponse>(client, CategoriesAdminUrl, admin, new CategoryRequest("Khoa học"));
+
+        foreach (var url in new[] { $"{CategoriesPublicUrl}?search=khoa", $"{CategoriesPublicUrl}?page=5000" })
+        {
+            await client.GetAsync(url);
+            counter.Reset();
+            await client.GetAsync(url);
+            counter.Count.Should().BeGreaterThan(0, $"{url} must not be served from cache");
+        }
+
+        var update = new HttpRequestMessage(HttpMethod.Put, $"{CategoriesAdminUrl}/{cat.Id}")
+        {
+            Content = JsonContent.Create(new CategoryRequest("Khoa học mới")),
+        };
+        update.Headers.Authorization = new("Bearer", admin);
+        (await client.SendAsync(update)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var searched = (await (await client.GetAsync($"{CategoriesPublicUrl}?search=khoa"))
+            .Content.ReadFromJsonAsync<PagedResult<CategoryResponse>>())!;
+        searched.Items.Should().ContainSingle().Which.Name.Should().Be("Khoa học mới");
+    }
+
+    [Fact]
     public async Task CategoryList_DifferentQueryParameters_DoNotCollideInCache()
     {
         var admin = await LoginAsAdminAsync();
