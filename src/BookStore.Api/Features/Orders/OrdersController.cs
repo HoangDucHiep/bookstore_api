@@ -1,3 +1,4 @@
+using BookStore.Application.Common.Models;
 using BookStore.Application.Orders;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +12,14 @@ public class OrdersController(ICheckoutService checkoutService, IOrderService or
 {
     // Dùng tên route thay vì CreatedAtAction vì MVC bỏ hậu tố Async khỏi tên action.
     private const string GetRouteName = "GetMyOrder";
+
+    /// <summary>Danh sách đơn hàng của tôi (mới nhất lên đầu, phân trang mặc định 20/tối đa 100, lọc tùy chọn theo trạng thái).</summary>
+    [HttpGet]
+    [ProducesResponseType<PagedResult<OrderListItemResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ListAsync([FromQuery] OrderListQuery query, CancellationToken cancellationToken) =>
+        Ok(await orderService.ListAsync(query, cancellationToken));
 
     /// <summary>
     /// Checkout toàn bộ giỏ hàng thành một đơn COD (Processing, chưa thanh toán). Giá, tổng tiền và tồn kho do server tính và trừ trong một transaction.
