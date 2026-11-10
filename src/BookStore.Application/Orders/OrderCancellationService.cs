@@ -16,6 +16,7 @@ public class OrderCancellationService(
     ICurrentUser currentUser,
     IClock clock,
     IEmailOutbox emailOutbox,
+    IOrderCompensation compensation,
     ICatalogCache catalogCache,
     ILogger<OrderCancellationService> logger) : IOrderCancellationService
 {
@@ -49,10 +50,8 @@ public class OrderCancellationService(
         var wasPaid = order.PaymentStatus == PaymentStatus.Paid;
         order.Cancel(actor, reason, now);
 
-        foreach (var item in order.Items.OrderBy(i => i.BookId))
-            await RestoreStockAsync(item, now, cancellationToken);
-
-        await ReleaseCouponAsync(order, now, cancellationToken);
+        await compensation.RestoreStockAsync(order.Items, now, cancellationToken);
+        await compensation.ReleaseCouponAsync(order, now, cancellationToken);
 
         var user = await db.Users.AsNoTracking()
             .Where(u => u.Id == order.UserId)
@@ -66,38 +65,6 @@ public class OrderCancellationService(
 
         InvalidateBookCache();
         return OrderResponse.From(order);
-    }
-
-    /// <summary>
-    /// Một câu UPDATE nguyên tử cho mỗi sách, cố ý không lọc IsDeleted/IsDiscontinued: sách đã xóa hoặc ngừng bán sau khi đặt vẫn được trả kho.
-    /// </summary>
-    private async Task RestoreStockAsync(OrderItem item, DateTime now, CancellationToken cancellationToken)
-    {
-        var updated = await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE "Books" SET "Stock" = "Stock" + {item.Quantity}, "UpdatedAt" = {now} WHERE "Id" = {item.BookId}
-            """, cancellationToken);
-        if (updated != 1)
-            throw new InvalidOperationException($"Không trả được kho cho sách {item.BookId}: sách không tồn tại.");
-    }
-
-    /// <summary>
-    /// Xóa CouponUsage của đơn rồi mới giảm UsedCount, và chỉ khi thật sự xóa được một dòng: chạy lặp không bao giờ giảm hai lần.
-    /// UsedCount > 0 là chốt chặn không âm; bỏ query filter để coupon đã bị xóa mềm vẫn được trả lượt.
-    /// </summary>
-    private async Task ReleaseCouponAsync(Order order, DateTime now, CancellationToken cancellationToken)
-    {
-        if (order.CouponId is not { } couponId)
-            return;
-
-        var deleted = await db.CouponUsages.Where(u => u.OrderId == order.Id).ExecuteDeleteAsync(cancellationToken);
-        if (deleted == 0)
-            return;
-
-        await db.Coupons.IgnoreQueryFilters()
-            .Where(c => c.Id == couponId && c.UsedCount > 0)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(c => c.UsedCount, c => c.UsedCount - 1)
-                .SetProperty(c => c.UpdatedAt, now), cancellationToken);
     }
 
     private void EnqueueCancelledEmail(string email, string fullName, Order order, bool refundNeeded) =>
