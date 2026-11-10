@@ -327,9 +327,10 @@ public class CheckoutTests(PostgresFixture postgres) : CheckoutTestBase(postgres
         await AddToCartAsync(customer, book.Id, 2);
 
         // Admin mở bản sách (Stock = 5) trước khi checkout trừ kho; PUT của họ ghi đè đọc-rồi-ghi.
+        // Đổi Description để luôn có cột thật sự thay đổi (UpdatedAt một mình có thể bị EF coi là không đổi do lệch độ chính xác tick/micro giây) và UPDATE luôn được gửi.
         var stale = await Db.Books.Include(b => b.BookAuthors).SingleAsync(b => b.Id == book.Id);
         await ReadOrderAsync(await CheckoutAsync(customer));
-        stale.Update(stale.Title, stale.Slug, stale.Isbn, stale.Description, stale.Price, stale.DiscountPrice, 5,
+        stale.Update(stale.Title, stale.Slug, stale.Isbn, "Mô tả đã sửa bởi admin", stale.Price, stale.DiscountPrice, 5,
             stale.PublishedYear, stale.Pages, stale.CategoryId, stale.PublisherId, stale.IsDiscontinued,
             stale.BookAuthors.Select(a => a.AuthorId).ToList(), Clock.UtcNow);
 
