@@ -26,6 +26,11 @@ builder.Services.AddOptions<ShippingOptions>()
     .Validate(o => o.Fee >= 0 && o.FreeThreshold >= 0 && o.Fee == decimal.Truncate(o.Fee) && o.FreeThreshold == decimal.Truncate(o.FreeThreshold),
         "Shipping:Fee và Shipping:FreeThreshold phải là số đồng nguyên không âm.")
     .ValidateOnStart();
+builder.Services.AddOptions<OrderOptions>()
+    .Bind(builder.Configuration.GetSection(OrderOptions.SectionName))
+    .Validate(o => o.PendingExpiryMinutes is > 0 and <= OrderOptions.MaxPendingExpiryMinutes,
+        $"Order:PendingExpiryMinutes phải từ 1 đến {OrderOptions.MaxPendingExpiryMinutes}.")
+    .ValidateOnStart();
 builder.Services.AddAppAuthentication();
 builder.Services.AddAppForwardedHeaders(builder.Configuration);
 builder.Services.AddAppCors(builder.Configuration, builder.Environment);

@@ -4,6 +4,7 @@ using BookStore.Application.Catalog;
 using BookStore.Application.Common.Exceptions;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Application.Coupons;
+using BookStore.Application.Payments;
 using BookStore.Domain.Coupons;
 using BookStore.Domain.Orders;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace BookStore.Application.Orders;
 
 /// <summary>
-/// Checkout COD (ORD-1..3c). Thứ tự bước cố định và chỉ lấy khóa theo một chiều
+/// Checkout COD và VNPay (ORD-1..3c); VNPay tạo đơn Pending + Unpaid có hạn thanh toán, cùng transaction và cùng thao tác trừ kho/coupon như COD. Thứ tự bước cố định và chỉ lấy khóa theo một chiều
 /// (Cart → Book theo BookId tăng dần → Coupon → bộ đếm mã đơn) để các checkout song song không deadlock.
 /// </summary>
 public class CheckoutService(
@@ -22,6 +23,8 @@ public class CheckoutService(
     IClock clock,
     IEmailOutbox emailOutbox,
     IOptions<ShippingOptions> shippingOptions,
+    IOptions<OrderOptions> orderOptions,
+    IVnPayService vnPay,
     ICatalogCache catalogCache,
     ILogger<CheckoutService> logger) : ICheckoutService
 {
@@ -31,9 +34,10 @@ public class CheckoutService(
     {
         var userId = currentUser.UserId ?? throw new UnauthorizedException("Chưa đăng nhập.");
 
-        // VNPay thuộc ticket khác: từ chối rõ ràng trước khi chạm DB hay giữ khóa nào.
-        if (request.PaymentMethod != PaymentMethod.COD)
-            throw new BusinessRuleException("Hiện chỉ hỗ trợ thanh toán khi nhận hàng (COD).");
+        // Chặn sớm trước khi chạm DB hay giữ khóa nào: đơn VNPay không thanh toán được thì không nên tạo (và trừ kho).
+        var paymentMethod = request.PaymentMethod ?? throw new BusinessRuleException("Vui lòng chọn phương thức thanh toán.");
+        if (paymentMethod == PaymentMethod.VNPay && !vnPay.IsConfigured)
+            throw new ServiceUnavailableException("Thanh toán VNPay hiện chưa được cấu hình.");
 
         var couponCode = string.IsNullOrWhiteSpace(request.CouponCode) ? null : CouponCode.Normalize(request.CouponCode);
         var now = clock.UtcNow;
@@ -78,9 +82,14 @@ public class CheckoutService(
         var totals = OrderPricing.Calculate(subtotal, discount, shippingOptions.Value);
 
         // 6. Dựng đơn, xóa giỏ và đọc user trước; mã đơn chưa có.
-        var order = Order.PlaceCod(
-            userId, lines, totals.Discount, totals.ShippingFee,
-            coupon?.Id, coupon?.Code, address, request.Note, now);
+        // ExpiresAt chốt một lần ở đây và không đổi khi khách thanh toán lại (PRD).
+        var order = paymentMethod == PaymentMethod.VNPay
+            ? Order.PlaceVnPay(
+                userId, lines, totals.Discount, totals.ShippingFee,
+                coupon?.Id, coupon?.Code, address, request.Note, now, now.AddMinutes(orderOptions.Value.PendingExpiryMinutes))
+            : Order.PlaceCod(
+                userId, lines, totals.Discount, totals.ShippingFee,
+                coupon?.Id, coupon?.Code, address, request.Note, now);
         db.Orders.Add(order);
 
         if (coupon is not null)

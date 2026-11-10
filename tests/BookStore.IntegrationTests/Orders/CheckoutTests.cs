@@ -151,9 +151,8 @@ public class CheckoutTests(PostgresFixture postgres) : CheckoutTestBase(postgres
     }
 
     [Theory]
-    [InlineData("VNPay", HttpStatusCode.UnprocessableEntity)]
     [InlineData("Bitcoin", HttpStatusCode.BadRequest)]
-    public async Task Checkout_UnsupportedPaymentMethod_IsRejectedAndNothingChanges(string method, HttpStatusCode expected)
+    public async Task Checkout_InvalidPaymentMethod_IsRejectedAndNothingChanges(string method, HttpStatusCode expected)
     {
         var admin = await LoginAsAdminAsync();
         var book = await CreateBookAsync(admin, stock: 5);
