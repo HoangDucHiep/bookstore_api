@@ -4,7 +4,7 @@ namespace BookStore.Domain.Orders;
 
 /// <summary>
 /// Cam kết mua hàng của một Customer. Mọi số tiền là đồng nguyên và do server chốt:
-/// <c>Total = Subtotal - DiscountAmount + ShippingFee</c>. Chuyển trạng thái (hủy, giao, hoàn tất) thuộc các ticket sau.
+/// <c>Total = Subtotal - DiscountAmount + ShippingFee</c>. Chuyển trạng thái đi qua các method nghiệp vụ bên dưới; IPN và job hết hạn thuộc ticket khác.
 /// </summary>
 public class Order
 {
@@ -107,5 +107,55 @@ public class Order
             throw new DomainException("Giảm giá không được vượt quá tạm tính.");
         order.Total = order.Subtotal - discountAmount + shippingFee;
         return order;
+    }
+
+    public const int CancelReasonMaxLength = 500;
+
+    /// <summary>
+    /// Hủy đơn. Customer chỉ hủy được đơn VNPay Pending và đơn COD Processing; Admin hủy được mọi đơn Pending/Processing
+    /// (đơn đã Paid thì đặt Refunded để hoàn tiền thủ công ngoài hệ thống). Hoàn kho và coupon do service làm trong cùng transaction.
+    /// </summary>
+    public void Cancel(CancellationActor actor, string? reason, DateTime now)
+    {
+        if (Status is not (OrderStatus.Pending or OrderStatus.Processing))
+            throw new DomainException($"Không thể hủy đơn đang ở trạng thái {Status}.");
+        if (actor == CancellationActor.Customer && !IsCancellableByCustomer)
+            throw new DomainException("Bạn chỉ có thể hủy đơn VNPay chưa thanh toán hoặc đơn COD đang xử lý.");
+        if (reason is { Length: > CancelReasonMaxLength })
+            throw new DomainException($"Lý do hủy tối đa {CancelReasonMaxLength} ký tự.");
+
+        Status = OrderStatus.Cancelled;
+        if (PaymentStatus == PaymentStatus.Paid)
+            PaymentStatus = PaymentStatus.Refunded;
+        CancelledAt = now;
+        CancelReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        UpdatedAt = now;
+    }
+
+    private bool IsCancellableByCustomer =>
+        (PaymentMethod == PaymentMethod.VNPay && Status == OrderStatus.Pending)
+        || (PaymentMethod == PaymentMethod.COD && Status == OrderStatus.Processing);
+
+    /// <summary>Admin: Processing → Shipping. Từ Shipping trở đi không hủy được.</summary>
+    public void MarkShipping(DateTime now)
+    {
+        if (Status != OrderStatus.Processing)
+            throw new DomainException($"Chỉ đơn đang xử lý mới chuyển sang giao hàng được (hiện là {Status}).");
+        Status = OrderStatus.Shipping;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Admin: Shipping → Completed. Đơn COD được xác nhận đã thanh toán tại thời điểm này (PAY-5).</summary>
+    public void Complete(DateTime now)
+    {
+        if (Status != OrderStatus.Shipping)
+            throw new DomainException($"Chỉ đơn đang giao mới hoàn tất được (hiện là {Status}).");
+        Status = OrderStatus.Completed;
+        if (PaymentMethod == PaymentMethod.COD && PaymentStatus == PaymentStatus.Unpaid)
+        {
+            PaymentStatus = PaymentStatus.Paid;
+            PaidAt = now;
+        }
+        UpdatedAt = now;
     }
 }
