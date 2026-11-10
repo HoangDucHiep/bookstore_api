@@ -11,6 +11,8 @@ internal static class OrderLocking
     /// Khóa dòng Order (SELECT ... FOR UPDATE) tới hết transaction hiện tại để hủy và chuyển trạng thái song song
     /// trên cùng đơn chạy tuần tự; người đến sau đọc lại trạng thái đã commit. Khi có <paramref name="ownerId"/>,
     /// đơn của người khác cũng là NotFound. Phải gọi trong transaction và trước mọi khóa sách/coupon.
+    /// QUY TẮC: mọi nơi GHI một Order (admin chuyển trạng thái, hủy, và sau này là IPN VNPay và job hết hạn)
+    /// đều phải gọi hàm này trước tiên; bỏ qua nó là mở đường cho chuyển trạng thái chồng chéo và trả kho/coupon hai lần.
     /// </summary>
     public static async Task<Order> LockOrderForUpdateAsync(
         this IAppDbContext db, Guid orderId, Guid? ownerId, CancellationToken cancellationToken)
