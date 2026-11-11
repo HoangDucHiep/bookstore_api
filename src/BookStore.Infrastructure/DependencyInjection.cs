@@ -31,8 +31,8 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.Configure<EmailOptions>(config.GetSection(EmailOptions.SectionName));
         services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.SectionName));
+        services.AddEmailSender(config);
         services.AddSingleton<EmailTemplateRenderer>();
-        services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddScoped<IEmailOutbox, EmailOutboxService>();
         services.AddScoped<IEmailOutboxProcessor, EmailOutboxProcessor>();
         services.AddHostedService<EmailOutboxWorker>();
@@ -55,6 +55,34 @@ public static class DependencyInjection
         services.AddStorage(config);
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
         return services;
+    }
+
+    // Chọn IEmailSender theo Email:Provider; provider lạ thì dừng ngay khi khởi động.
+    private static void AddEmailSender(this IServiceCollection services, IConfiguration config)
+    {
+        var provider = config[$"{EmailOptions.SectionName}:Provider"] ?? EmailOptions.SmtpProvider;
+        if (string.Equals(provider, EmailOptions.SmtpProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IEmailSender, SmtpEmailSender>();
+            return;
+        }
+
+        if (string.Equals(provider, EmailOptions.ResendProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddOptions<ResendOptions>().Bind(config.GetSection(ResendOptions.SectionName)).ValidateOnStart();
+            services.AddSingleton<IValidateOptions<ResendOptions>, ResendOptionsValidator>();
+            services.AddHttpClient<IEmailSender, ResendEmailSender>((sp, client) =>
+            {
+                var resend = sp.GetRequiredService<IOptions<ResendOptions>>().Value;
+                // Dấu "/" cuối để đường dẫn tương đối "emails" ghép đúng dưới BaseUrl.
+                client.BaseAddress = new Uri(resend.BaseUrl.TrimEnd('/') + "/");
+                client.Timeout = TimeSpan.FromSeconds(resend.TimeoutSeconds);
+            });
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Email:Provider \"{provider}\" không được hỗ trợ (chỉ hỗ trợ \"{EmailOptions.SmtpProvider}\" hoặc \"{EmailOptions.ResendProvider}\").");
     }
 
     // Chọn IFileStorage theo Storage:Provider; provider lạ thì dừng ngay khi khởi động thay vì lỗi lúc upload.

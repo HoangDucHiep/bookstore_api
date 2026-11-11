@@ -10,6 +10,7 @@ using BookStore.Application.Coupons;
 using BookStore.Application.Orders;
 using BookStore.Application.Profile;
 using BookStore.Application.Reviews;
+using BookStore.Application.Stats;
 using BookStore.Application.Wishlist;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminOrderService, AdminOrderService>();
         services.AddScoped<IBookRatingService, BookRatingService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IAdminStatsService, AdminStatsService>();
         return services;
     }
 }
