@@ -11,6 +11,6 @@ public interface IReviewService
     /// <summary>Sửa review của chính mình; chưa có thì NotFound, đang bị ẩn thì DomainException.</summary>
     Task<ReviewResponse> UpdateMineAsync(Guid bookId, ReviewRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Xóa cứng review của chính mình (kể cả khi đang bị ẩn); sau đó được viết lại.</summary>
+    /// <summary>Xóa cứng review của chính mình; đang bị ẩn thì DomainException (422); sau khi xóa được viết lại.</summary>
     Task DeleteMineAsync(Guid bookId, CancellationToken cancellationToken);
 }

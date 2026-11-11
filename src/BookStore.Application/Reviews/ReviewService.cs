@@ -106,10 +106,11 @@ public class ReviewService(
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         await LockBookOrThrowAsync(bookId, cancellationToken);
 
-        var deleted = await db.Reviews.Where(r => r.UserId == userId && r.BookId == bookId)
-            .ExecuteDeleteAsync(cancellationToken);
-        if (deleted == 0)
-            throw new NotFoundException("Bạn chưa đánh giá sách này.");
+        var review = await db.Reviews.SingleOrDefaultAsync(r => r.UserId == userId && r.BookId == bookId, cancellationToken)
+                     ?? throw new NotFoundException("Bạn chưa đánh giá sách này.");
+        review.EnsureCanDelete();
+        db.Reviews.Remove(review);
+        await db.SaveChangesAsync(cancellationToken);
 
         await ratingService.RecalculateAsync(bookId, cancellationToken);
         await transaction.CommitAsync(CancellationToken.None);

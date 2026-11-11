@@ -195,7 +195,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
     }
 
     [Fact]
-    public async Task Delete_ThenReview_WorksAgain_EvenAfterDeletingAHiddenReview()
+    public async Task Delete_ThenReview_WorksAgain_ForVisibleReview()
     {
         var (_, book, buyer) = await ArrangeVerifiedBuyerAsync();
         var first = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 2));
@@ -204,12 +204,24 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
         (await BookRatingInDbAsync(book.Id)).Should().Be((0m, 0));
 
         var second = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 4));
-        second.Id.Should().NotBe(first.Id);
-        await HideInDbAsync(second.Id);
-        (await DeleteReviewAsync(buyer.Token, book.Id)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        (await PostReviewAsync(buyer.Token, book.Id, 3)).StatusCode.Should().Be(HttpStatusCode.Created);
-        (await BookRatingInDbAsync(book.Id)).Should().Be((3m, 1));
+        second.Id.Should().NotBe(first.Id);
+        (await BookRatingInDbAsync(book.Id)).Should().Be((4m, 1));
+    }
+
+    [Fact]
+    public async Task Delete_HiddenReview_IsRejected_SoModerationCannotBeEvaded()
+    {
+        var (_, book, buyer) = await ArrangeVerifiedBuyerAsync();
+        var review = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 1));
+        await HideInDbAsync(review.Id);
+
+        var response = await DeleteReviewAsync(buyer.Token, book.Id);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("ẩn");
+        (await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id)).IsHidden.Should().BeTrue();
+        (await PostReviewAsync(buyer.Token, book.Id, 5)).StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
     // ---- Auth and validation ----

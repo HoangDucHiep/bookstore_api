@@ -43,6 +43,13 @@ public class Review
         Apply(rating, comment, now);
     }
 
+    /// <summary>Review đang bị ẩn không được tự xóa, nếu không tác giả có thể xóa rồi viết lại để né kiểm duyệt.</summary>
+    public void EnsureCanDelete()
+    {
+        if (IsHidden)
+            throw new DomainException("Review đã bị ẩn nên không thể xóa.");
+    }
+
     /// <summary>Dành cho kiểm duyệt của Admin (ticket riêng); chỉ đổi cờ, việc tính lại điểm sách do người gọi đảm nhiệm.</summary>
     public void SetHidden(bool isHidden, DateTime now)
     {
