@@ -1,6 +1,7 @@
 using BookStore.Domain.Catalog;
 using BookStore.Domain.Coupons;
 using BookStore.Domain.Orders;
+using BookStore.Domain.Reviews;
 using BookStore.Domain.Shopping;
 using BookStore.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,7 @@ public interface IAppDbContext
     DbSet<WishlistItem> WishlistItems { get; }
     DbSet<Order> Orders { get; }
     DbSet<OrderItem> OrderItems { get; }
+    DbSet<Review> Reviews { get; }
 
     /// <summary>Chỉ dành cho câu SQL có tham số mà LINQ không diễn đạt được (trừ kho kèm RETURNING, upsert bộ đếm mã đơn).</summary>
     DatabaseFacade Database { get; }

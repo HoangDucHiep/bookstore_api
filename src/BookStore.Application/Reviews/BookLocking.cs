@@ -1,0 +1,24 @@
+using BookStore.Application.Common.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookStore.Application.Reviews;
+
+internal static class BookLocking
+{
+    /// <summary>
+    /// Khóa dòng Book (SELECT ... FOR UPDATE) tới hết transaction hiện tại để mọi thao tác review trên cùng sách chạy tuần tự.
+    /// Chỉ khóa đúng một dòng Books nên không tạo vòng chờ với checkout/hủy đơn (chúng khóa Order rồi Books theo Id tăng dần,
+    /// còn thao tác review không khóa Order). Trả false khi không có sách (hoặc sách đã xóa mềm mà <paramref name="includeDeleted"/> là false).
+    /// </summary>
+    public static async Task<bool> TryLockBookForUpdateAsync(
+        this IAppDbContext db, Guid bookId, bool includeDeleted, CancellationToken cancellationToken)
+    {
+        // Chỉ chiếu cột cần thiết: dòng khóa không được nạp thành entity vì SELECT * không có cột xmin.
+        var locked = await db.Books.IgnoreQueryFilters()
+            .FromSqlInterpolated($"""SELECT * FROM "Books" WHERE "Id" = {bookId} FOR UPDATE""")
+            .AsNoTracking()
+            .Select(b => new { b.Id, b.IsDeleted })
+            .SingleOrDefaultAsync(cancellationToken);
+        return locked is not null && (includeDeleted || !locked.IsDeleted);
+    }
+}
