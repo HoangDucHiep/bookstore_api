@@ -52,7 +52,7 @@ public class CheckoutCacheTests(PostgresFixture postgres) : CheckoutTestBase(pos
         _spy.BooksInvalidations.Should().Be(before + 1);
 
         (await CheckoutAsync(buyers[1])).StatusCode.Should().Be(HttpStatusCode.Conflict); // hết hàng
-        (await CheckoutAsync(buyers[1], paymentMethod: "VNPay")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await CheckoutAsync(buyers[1], paymentMethod: "VNPay")).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable); // VNPay chưa cấu hình trong test này
         _spy.BooksInvalidations.Should().Be(before + 1);
     }
 
