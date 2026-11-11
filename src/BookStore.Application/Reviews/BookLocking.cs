@@ -14,8 +14,9 @@ internal static class BookLocking
         this IAppDbContext db, Guid bookId, bool includeDeleted, CancellationToken cancellationToken)
     {
         // Chỉ chiếu cột cần thiết: dòng khóa không được nạp thành entity vì SELECT * không có cột xmin.
-        var locked = await db.Books.IgnoreQueryFilters()
+        var locked = await db.Books
             .FromSqlInterpolated($"""SELECT * FROM "Books" WHERE "Id" = {bookId} FOR UPDATE""")
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Select(b => new { b.Id, b.IsDeleted })
             .SingleOrDefaultAsync(cancellationToken);
