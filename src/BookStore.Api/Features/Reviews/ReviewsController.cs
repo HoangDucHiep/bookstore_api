@@ -8,7 +8,7 @@ namespace BookStore.Api.Features.Reviews;
 [Route("api/v1/books/{bookId:guid}/reviews")]
 public class ReviewsController(IReviewService reviewService) : ControllerBase
 {
-    /// <summary>Danh sách review công khai của sách (không gồm review bị ẩn; mới nhất trước; phân trang) kèm điểm trung bình và phân bố 1–5 sao.</summary>
+    /// <summary>Danh sách review công khai của sách (không gồm review bị ẩn; sort=newest mặc định hoặc sort=rating; phân trang) kèm điểm trung bình và phân bố 1–5 sao.</summary>
     [HttpGet]
     [ProducesResponseType<BookReviewsResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
