@@ -143,11 +143,7 @@ public class BookImageService(
     // Sách không tồn tại hoặc đã xóa mềm (query filter) đều là 404.
     private async Task LockBookAsync(Guid bookId, CancellationToken cancellationToken)
     {
-        var found = await db.Books
-            .FromSqlInterpolated($"""SELECT * FROM "Books" WHERE "Id" = {bookId} FOR UPDATE""")
-            .Select(b => b.Id)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (found == Guid.Empty)
+        if (!await db.TryLockBookForUpdateAsync(bookId, includeDeleted: false, cancellationToken))
             throw new NotFoundException("Không tìm thấy sách.");
     }
 

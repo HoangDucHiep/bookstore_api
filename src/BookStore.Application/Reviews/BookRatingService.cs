@@ -1,3 +1,4 @@
+using BookStore.Application.Catalog;
 using BookStore.Application.Common.Exceptions;
 using BookStore.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
