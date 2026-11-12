@@ -22,17 +22,19 @@ public class GlobalExceptionHandler(
             ForbiddenException => (StatusCodes.Status403Forbidden, "Không đủ quyền thực hiện."),
             ConflictException => (StatusCodes.Status409Conflict, "Xung đột dữ liệu."),
             BusinessRuleException or DomainException => (StatusCodes.Status422UnprocessableEntity, "Vi phạm quy tắc nghiệp vụ."),
+            ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Dịch vụ tạm thời không khả dụng."),
             BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, "Dữ liệu gửi lên quá lớn."),
             _ => (StatusCodes.Status500InternalServerError, "Lỗi hệ thống."),
         };
 
-        if (status >= 500)
+        if (status >= 500 && exception is not ServiceUnavailableException)
             logger.LogError(exception, "Lỗi không xử lý được: {Path}", httpContext.Request.Path);
         else
             logger.LogInformation("Lỗi nghiệp vụ {ExceptionType}: {Message}", exception.GetType().Name, exception.Message);
 
         // Lỗi 500 chỉ lộ chi tiết khi chạy Development; production luôn trả thông điệp chung.
-        var detail = status >= 500
+        // ServiceUnavailableException có thông điệp do ta viết (không chứa chi tiết nội bộ) nên luôn được trả.
+        var detail = status >= 500 && exception is not ServiceUnavailableException
             ? (environment.IsDevelopment() ? exception.ToString() : "Đã xảy ra lỗi ngoài ý muốn.")
             : exception.Message;
 

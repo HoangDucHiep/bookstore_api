@@ -29,6 +29,7 @@ public interface IAppDbContext
     DbSet<WishlistItem> WishlistItems { get; }
     DbSet<Order> Orders { get; }
     DbSet<OrderItem> OrderItems { get; }
+    DbSet<PaymentTransaction> PaymentTransactions { get; }
     DbSet<Review> Reviews { get; }
 
     /// <summary>Chỉ dành cho câu SQL có tham số mà LINQ không diễn đạt được (trừ kho kèm RETURNING, upsert bộ đếm mã đơn).</summary>
