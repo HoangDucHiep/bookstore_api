@@ -91,4 +91,44 @@ public class ReviewConcurrencyTests(PostgresFixture postgres) : ReviewTestBase(p
         (await BookRatingInDbAsync(bookA.Id)).Should().Be((5m, 1));
         (await BookRatingInDbAsync(bookB.Id)).Should().Be((2m, 1));
     }
+
+    [Fact]
+    public async Task List_WhileReviewsAreWrittenInParallel_EveryResponseIsInternallyConsistent()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin, stock: 100);
+        var buyers = await NewVerifiedBuyersAsync(admin, book.Id, 8);
+
+        var writing = true;
+        var writers = buyers.Select((b, i) => Task.Run(async () =>
+        {
+            for (var round = 0; round < 6; round++)
+            {
+                await PostReviewAsync(b.Token, book.Id, 1 + (i + round) % 5);
+                await DeleteReviewAsync(b.Token, book.Id);
+            }
+        })).ToList();
+        var readers = Enumerable.Range(0, 3).Select(_ => Task.Run(async () =>
+        {
+            var snapshots = new List<BookStore.Application.Reviews.BookReviewsResponse>();
+            while (writing)
+                snapshots.Add(await ReadListAsync(await ListReviewsAsync(book.Id, "?pageSize=100")));
+            return snapshots;
+        })).ToList();
+
+        await Task.WhenAll(writers);
+        writing = false;
+        var all = (await Task.WhenAll(readers)).SelectMany(x => x).ToList();
+
+        all.Should().NotBeEmpty();
+        foreach (var snapshot in all)
+        {
+            // Cả ba lần đọc (tổng số, summary, trang) phải cùng một ảnh chụp dữ liệu.
+            snapshot.Summary.ReviewCount.Should().Be(snapshot.Reviews.TotalCount);
+            snapshot.Reviews.Items.Count.Should().Be(snapshot.Reviews.TotalCount);
+            snapshot.Summary.Distribution.Values.Sum().Should().Be(snapshot.Summary.ReviewCount);
+            snapshot.Reviews.Items.GroupBy(r => r.Rating).ToDictionary(g => g.Key, g => g.Count())
+                .Should().BeEquivalentTo(snapshot.Summary.Distribution.Where(d => d.Value > 0).ToDictionary(d => d.Key, d => d.Value));
+        }
+    }
 }
