@@ -42,6 +42,22 @@ public class ReviewService(
         return new BookReviewsResponse(new PagedResult<ReviewResponse>(items, query.Page, query.PageSize, summary.ReviewCount), summary);
     }
 
+    public async Task<MyReviewResponse> GetMineAsync(Guid bookId, CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+        if (!await db.Books.AsNoTracking().AnyAsync(b => b.Id == bookId, cancellationToken))
+            throw new NotFoundException("Không tìm thấy sách.");
+
+        return await db.Reviews.AsNoTracking()
+                   .Where(r => r.UserId == userId && r.BookId == bookId)
+                   .Select(r => new MyReviewResponse(
+                       r.Id, r.BookId, r.Rating, r.Comment,
+                       db.Users.Where(u => u.Id == r.UserId).Select(u => u.FullName).First(),
+                       r.IsHidden, r.CreatedAt, r.UpdatedAt))
+                   .SingleOrDefaultAsync(cancellationToken)
+               ?? throw new NotFoundException("Bạn chưa đánh giá sách này.");
+    }
+
     public async Task<ReviewResponse> CreateAsync(Guid bookId, ReviewRequest request, CancellationToken cancellationToken)
     {
         var userId = RequireUserId();

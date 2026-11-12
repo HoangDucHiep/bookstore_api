@@ -16,6 +16,15 @@ public class ReviewsController(IReviewService reviewService) : ControllerBase
     public async Task<IActionResult> ListAsync(Guid bookId, [FromQuery] ReviewListQuery query, CancellationToken cancellationToken) =>
         Ok(await reviewService.ListAsync(bookId, query, cancellationToken));
 
+    /// <summary>Review của tôi cho sách, kể cả khi đang bị ẩn (có cờ isHidden).</summary>
+    [HttpGet("mine")]
+    [Authorize]
+    [ProducesResponseType<MyReviewResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMineAsync(Guid bookId, CancellationToken cancellationToken) =>
+        Ok(await reviewService.GetMineAsync(bookId, cancellationToken));
+
     /// <summary>Viết review cho sách đã mua (có đơn Completed chứa sách); mỗi người một review cho mỗi sách.</summary>
     [HttpPost]
     [Authorize]
