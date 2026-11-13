@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using BookStore.Application.Auth;
 using BookStore.Application.Common.Interfaces;
+using BookStore.Infrastructure.BackgroundServices;
 using BookStore.Infrastructure.Email;
 using BookStore.Infrastructure.Persistence;
 using BookStore.IntegrationTests.Infrastructure;
@@ -24,6 +25,8 @@ public abstract partial class AuthApiTestBase(PostgresFixture postgres) : IAsync
     protected HttpClient Client = null!;
     private WebApplicationFactory<Program> _factory = null!;
 
+    protected IServiceProvider Services => _factory.Services;
+
     protected virtual IReadOnlyDictionary<string, string> ExtraSettings => new Dictionary<string, string>();
 
     protected virtual void ConfigureExtraServices(IServiceCollection services) { }
@@ -43,6 +46,10 @@ public abstract partial class AuthApiTestBase(PostgresFixture postgres) : IAsync
                 // Chỉ tắt worker gửi mail (nó đổi ScheduledAt của email test đang đọc); giữ lại seeder Admin.
                 foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
                                                       && d.ImplementationType == typeof(EmailOutboxWorker)).ToList())
+                    services.Remove(d);
+                // Job hết hạn đơn chỉ chạy khi test gọi tay, để đồng hồ giả và dữ liệu test không bị nó đổi giữa chừng.
+                foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
+                                                      && d.ImplementationType == typeof(ExpireOrdersWorker)).ToList())
                     services.Remove(d);
                 ConfigureExtraServices(services);
             });
