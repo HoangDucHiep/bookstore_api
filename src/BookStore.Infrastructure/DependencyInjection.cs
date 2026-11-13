@@ -10,6 +10,7 @@ using BookStore.Infrastructure.Common;
 using BookStore.Infrastructure.Email;
 using BookStore.Infrastructure.HealthChecks;
 using BookStore.Infrastructure.Persistence;
+using BookStore.Infrastructure.Persistence.Seed;
 using BookStore.Infrastructure.Storage;
 using BookStore.Infrastructure.VnPay;
 using Microsoft.EntityFrameworkCore;
@@ -42,8 +43,14 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.Configure<AdminOptions>(config.GetSection(AdminOptions.SectionName));
+        services.Configure<DatabaseOptions>(config.GetSection(DatabaseOptions.SectionName));
+        services.Configure<DemoSeedOptions>(config.GetSection(DemoSeedOptions.SectionName));
+        // Migration phải chạy trước AdminSeeder và DemoSeeder.
+        services.AddHostedService<DatabaseMigrationHostedService>();
         services.AddScoped<AdminSeeder>();
         services.AddHostedService<AdminSeedHostedService>();
+        services.AddScoped<DemoSeeder>();
+        services.AddHostedService<DemoSeedHostedService>();
         services.Configure<CatalogCacheOptions>(config.GetSection(CatalogCacheOptions.SectionName));
         // MemoryCache riêng (có SizeLimit) cho catalog để không chung giới hạn với cache khác của ứng dụng.
         services.AddKeyedSingleton<IMemoryCache>(CatalogCacheOptions.SectionName, (sp, _) =>
