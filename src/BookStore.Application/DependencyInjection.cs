@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IVnPayReturnService, VnPayReturnService>();
         services.AddScoped<IBookRatingService, BookRatingService>();
         services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IAdminReviewService, AdminReviewService>();
         services.AddScoped<IAdminStatsService, AdminStatsService>();
         return services;
     }
