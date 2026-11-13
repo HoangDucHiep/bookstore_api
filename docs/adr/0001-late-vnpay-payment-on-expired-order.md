@@ -11,3 +11,7 @@
 
 - Thống kê doanh thu phải loại các đơn `Expired` dù `PaymentStatus = Paid`.
 - `RspCode` trả cho VNPay trong tình huống này phải đối chiếu tài liệu chính thức khi cài đặt, không đoán.
+
+## Bổ sung: đơn đã Cancelled
+
+IPN thành công đến sau khi khách hoặc admin đã hủy đơn (`Cancelled`) được xử lý giống `Expired`: giữ `Cancelled`, đặt `PaymentStatus = Paid`, lưu giao dịch và log cảnh báo hoàn tiền thủ công. Kho và coupon đã hoàn đúng một lần lúc hủy nên IPN không đụng tới chúng. Vì vậy Revenue loại cả `Cancelled` lẫn `Expired` (xem `RevenueRules`).

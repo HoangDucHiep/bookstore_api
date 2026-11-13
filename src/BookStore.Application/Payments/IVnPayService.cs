@@ -8,4 +8,7 @@ public interface IVnPayService
 
     /// <summary>Dựng URL có chữ ký. Ném <see cref="Common.Exceptions.ServiceUnavailableException"/> nếu chưa cấu hình.</summary>
     string BuildPaymentUrl(VnPayPaymentUrlRequest request);
+
+    /// <summary>Verify chữ ký của dữ liệu VNPay gửi về (IPN/ReturnUrl). False nếu thiếu/sai chữ ký hoặc VNPay chưa cấu hình.</summary>
+    bool VerifySignature(IEnumerable<KeyValuePair<string, string?>> parameters);
 }

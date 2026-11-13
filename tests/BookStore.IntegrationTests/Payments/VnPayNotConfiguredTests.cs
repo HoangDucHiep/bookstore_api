@@ -48,4 +48,21 @@ public class VnPayNotConfiguredTests(PostgresFixture postgres) : CheckoutTestBas
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("status").GetInt32().Should().Be(503);
     }
+
+    [Fact]
+    public async Task Ipn_NotConfigured_Returns99SoVnPayRetries()
+    {
+        var response = await SendAsync(HttpMethod.Get, "/api/v1/payments/vnpay/ipn?vnp_TxnRef=X&vnp_Amount=100&vnp_ResponseCode=00&vnp_SecureHash=abc", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("RspCode").GetString().Should().Be("99");
+    }
+
+    [Fact]
+    public async Task Return_NotConfigured_Returns503()
+    {
+        var response = await SendAsync(HttpMethod.Get, "/api/v1/payments/vnpay/return", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+    }
 }
