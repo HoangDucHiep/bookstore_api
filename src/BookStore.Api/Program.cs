@@ -55,12 +55,14 @@ app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
+// Swagger mặc định chỉ bật ở Development; bản demo công khai bật bằng Swagger__Enabled=true để có link Swagger live.
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-else if (app.Environment.IsProduction())
+
+if (app.Environment.IsProduction())
 {
     app.UseHsts();
     app.UseHttpsRedirection();
