@@ -20,8 +20,8 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /app/logs \
-    && chown -R $APP_UID:$APP_UID /app/logs
+    && mkdir -p /app/logs /app/uploads \
+    && chown -R $APP_UID:$APP_UID /app/logs /app/uploads
 
 COPY --from=build /app/publish .
 
