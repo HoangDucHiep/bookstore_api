@@ -53,6 +53,19 @@ public class SecurityHeadersAndHttpsTests(PostgresFixture postgres) : AuthApiTes
     }
 
     [Fact]
+    public async Task Swagger_InProduction_IsServedWithCompatibleCsp()
+    {
+        await using var factory = new BookStoreApiFactory(Db.Database.GetConnectionString()!, "Production");
+        using var client = factory.CreateClient();
+
+        var ui = await client.GetAsync("/swagger/index.html");
+
+        ui.StatusCode.Should().Be(HttpStatusCode.OK);
+        var csp = ui.Headers.GetValues("Content-Security-Policy").Single();
+        csp.Should().Contain("script-src 'self' 'unsafe-inline'").And.Contain("style-src 'self' 'unsafe-inline'");
+    }
+
+    [Fact]
     public async Task UploadedImage_StillServedAsWebpWithSecurityHeaders()
     {
         var tempRoot = Path.Combine(Path.GetTempPath(), $"bookstore-sec-{Guid.NewGuid():N}");

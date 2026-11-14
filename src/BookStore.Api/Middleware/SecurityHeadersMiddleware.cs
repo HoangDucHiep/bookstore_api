@@ -1,10 +1,10 @@
 namespace BookStore.Api.Middleware;
 
 /// <summary>
-/// Gắn các HTTP security header cơ bản cho mọi response; giữ CSP phù hợp cho Swagger ở Development
+/// Gắn các HTTP security header cơ bản cho mọi response; giữ CSP phù hợp cho Swagger UI (chỉ đường dẫn /swagger)
 /// và không cản trở phục vụ ảnh tĩnh từ <c>/uploads</c>.
 /// </summary>
-public class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvironment environment)
+public class SecurityHeadersMiddleware(RequestDelegate next)
 {
     private const string ApiCsp = "default-src 'none'; frame-ancestors 'none'";
     private const string SwaggerCsp =
@@ -21,7 +21,7 @@ public class SecurityHeadersMiddleware(RequestDelegate next, IHostEnvironment en
             headers["Referrer-Policy"] = "no-referrer";
             headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
             headers["Content-Security-Policy"] =
-                environment.IsDevelopment() && context.Request.Path.StartsWithSegments("/swagger")
+                context.Request.Path.StartsWithSegments("/swagger")
                     ? SwaggerCsp
                     : ApiCsp;
             return Task.CompletedTask;
