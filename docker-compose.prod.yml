@@ -47,8 +47,13 @@ services:
       Email__Provider: ${Email__Provider:-Resend}
       Email__From: ${Email__From:?Thiếu Email__From}
       Resend__ApiKey: ${Resend__ApiKey:?Thiếu Resend__ApiKey}
-      Storage__Provider: Local
+      Storage__Provider: ${Storage__Provider:-Local}
       Storage__Local__Path: /app/uploads
+      R2__AccountId: ${R2__AccountId:-}
+      R2__AccessKeyId: ${R2__AccessKeyId:-}
+      R2__SecretAccessKey: ${R2__SecretAccessKey:-}
+      R2__BucketName: ${R2__BucketName:-}
+      R2__PublicBaseUrl: ${R2__PublicBaseUrl:-}
       Auth__ConfirmEmailUrl: ${Auth__ConfirmEmailUrl:-http://localhost:3000/confirm-email}
       Auth__ResetPasswordUrl: ${Auth__ResetPasswordUrl:-http://localhost:3000/reset-password}
       VnPay__TmnCode: ${VnPay__TmnCode:-}
