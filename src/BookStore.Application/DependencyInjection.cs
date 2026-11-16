@@ -1,3 +1,4 @@
+using BookStore.Application.Users;
 using BookStore.Application.Addresses;
 using BookStore.Application.Auth;
 using BookStore.Application.Carts;
@@ -43,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderCompensation, OrderCompensationService>();
         services.AddScoped<IOrderCancellationService, OrderCancellationService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
+        services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IOrderExpirer, OrderExpirer>();
         services.AddScoped<IOrderExpirationService, OrderExpirationService>();
         services.AddScoped<IAdminOrderService, AdminOrderService>();
