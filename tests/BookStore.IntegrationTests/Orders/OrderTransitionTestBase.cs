@@ -46,13 +46,16 @@ public abstract class OrderTransitionTestBase(PostgresFixture postgres) : Checko
         SendAsync(HttpMethod.Post, $"{OrdersUrl}/{orderId}/cancel", token, reason is null ? null : new { reason });
 
     protected Task<HttpResponseMessage> AdminCancelAsync(string adminToken, Guid orderId, string? reason = null) =>
-        SendAsync(HttpMethod.Post, $"/api/v1/admin/orders/{orderId}/cancel", adminToken, reason is null ? null : new { reason });
+        UpdateStatusAsync(adminToken, orderId, "Cancelled", reason);
 
     protected Task<HttpResponseMessage> ShipAsync(string adminToken, Guid orderId) =>
-        SendAsync(HttpMethod.Post, $"/api/v1/admin/orders/{orderId}/ship", adminToken);
+        UpdateStatusAsync(adminToken, orderId, "Shipping");
 
     protected Task<HttpResponseMessage> CompleteAsync(string adminToken, Guid orderId) =>
-        SendAsync(HttpMethod.Post, $"/api/v1/admin/orders/{orderId}/complete", adminToken);
+        UpdateStatusAsync(adminToken, orderId, "Completed");
+
+    protected Task<HttpResponseMessage> UpdateStatusAsync(string adminToken, Guid orderId, string status, string? reason = null) =>
+        SendAsync(HttpMethod.Put, $"/api/v1/admin/orders/{orderId}/status", adminToken, new { status, reason });
 
     protected static async Task<OrderResponse> ReadOkOrderAsync(HttpResponseMessage response)
     {
