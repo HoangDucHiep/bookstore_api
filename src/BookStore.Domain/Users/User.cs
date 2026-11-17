@@ -77,4 +77,18 @@ public class User
     }
 
     public void RemoveAvatar() => AvatarUrl = null;
+
+    /// <summary>
+    /// Admin khóa tài khoản: không đăng nhập, refresh, đổi mật khẩu được nữa. Không khóa được Admin
+    /// (kể cả tự khóa mình) để hệ thống không bao giờ mất hết người quản trị. Gọi lại khi đã khóa thì không đổi gì.
+    /// </summary>
+    public void Lock()
+    {
+        if (Role == UserRole.Admin)
+            throw new DomainException("Không thể khóa tài khoản Admin.");
+        IsActive = false;
+    }
+
+    /// <summary>Admin mở khóa tài khoản; gọi lại khi đang hoạt động thì không đổi gì.</summary>
+    public void Unlock() => IsActive = true;
 }
