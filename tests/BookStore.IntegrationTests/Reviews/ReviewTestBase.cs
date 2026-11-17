@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using BookStore.Application.Catalog.Books;
 using BookStore.Application.Reviews;
+using BookStore.Domain.Reviews;
 using BookStore.IntegrationTests.Infrastructure;
 using BookStore.IntegrationTests.Orders;
 using FluentAssertions;
@@ -16,14 +17,40 @@ public abstract class ReviewTestBase(PostgresFixture postgres) : OrderTransition
 
     protected static string MineUrl(Guid bookId) => $"{ReviewsUrl(bookId)}/mine";
 
-    protected Task<HttpResponseMessage> PostReviewAsync(string? token, Guid bookId, int rating = 5, string? comment = "Hay") =>
-        SendAsync(HttpMethod.Post, ReviewsUrl(bookId), token, new ReviewRequest(rating, comment));
+    protected static string ReviewUrl(Guid reviewId) => $"/api/v1/reviews/{reviewId}";
 
-    protected Task<HttpResponseMessage> PutReviewAsync(string? token, Guid bookId, int rating = 3, string? comment = "Sửa") =>
-        SendAsync(HttpMethod.Put, MineUrl(bookId), token, new ReviewRequest(rating, comment));
+    protected Task<HttpResponseMessage> PostReviewAsync(
+        string? token, Guid bookId, int rating = 5, string? comment = "Hay", string? title = null) =>
+        SendAsync(HttpMethod.Post, ReviewsUrl(bookId), token, new ReviewRequest(rating, title, comment));
 
-    protected Task<HttpResponseMessage> DeleteReviewAsync(string? token, Guid bookId) =>
-        SendAsync(HttpMethod.Delete, MineUrl(bookId), token);
+    /// <summary>Sửa review của user trong token cho sách qua <c>PUT /reviews/{id}</c>; chưa có review thì gọi với id ngẫu nhiên (kỳ vọng 404).</summary>
+    protected async Task<HttpResponseMessage> PutReviewAsync(
+        string? token, Guid bookId, int rating = 3, string? comment = "Sửa", string? title = null) =>
+        await SendAsync(HttpMethod.Put, ReviewUrl(await ReviewIdOfAsync(token, bookId)), token, new ReviewRequest(rating, title, comment));
+
+    protected async Task<HttpResponseMessage> DeleteReviewAsync(string? token, Guid bookId) =>
+        await SendAsync(HttpMethod.Delete, ReviewUrl(await ReviewIdOfAsync(token, bookId)), token);
+
+    /// <summary>Id review của user (lấy từ claim sub của access token) cho sách, đọc thẳng DB kể cả khi sách đã xóa mềm.</summary>
+    protected async Task<Guid> ReviewIdOfAsync(string? token, Guid bookId)
+    {
+        if (token is null)
+            return Guid.NewGuid();
+        var userId = UserIdOf(token);
+        var id = await Db.Reviews.AsNoTracking()
+            .Where(r => r.UserId == userId && r.BookId == bookId)
+            .Select(r => (Guid?)r.Id)
+            .SingleOrDefaultAsync();
+        return id ?? Guid.NewGuid();
+    }
+
+    protected static Guid UserIdOf(string accessToken)
+    {
+        var payload = accessToken.Split('.')[1].Replace('-', '+').Replace('_', '/');
+        payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+        using var json = System.Text.Json.JsonDocument.Parse(Convert.FromBase64String(payload));
+        return Guid.Parse(json.RootElement.GetProperty("sub").GetString()!);
+    }
 
     protected Task<HttpResponseMessage> GetMineAsync(string? token, Guid bookId) =>
         SendAsync(HttpMethod.Get, MineUrl(bookId), token);
@@ -79,7 +106,7 @@ public abstract class ReviewTestBase(PostgresFixture postgres) : OrderTransition
     /// <summary>Aggregate tính lại độc lập từ bảng Reviews (SQL thô, không dùng code production) để so với giá trị đã lưu trên Book.</summary>
     protected async Task<(decimal Average, int Count)> FreshAggregateAsync(Guid bookId)
     {
-        var rows = await Db.Reviews.AsNoTracking().Where(r => r.BookId == bookId && !r.IsHidden)
+        var rows = await Db.Reviews.AsNoTracking().Where(r => r.BookId == bookId && r.Status == ReviewStatus.Visible)
             .Select(r => r.Rating).ToListAsync();
         return rows.Count == 0
             ? (0m, 0)
@@ -89,7 +116,8 @@ public abstract class ReviewTestBase(PostgresFixture postgres) : OrderTransition
     protected Task<int> ReviewRowsAsync(Guid bookId) => Db.Reviews.AsNoTracking().CountAsync(r => r.BookId == bookId);
 
     protected Task HideInDbAsync(Guid reviewId, bool hidden = true) =>
-        Db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "Reviews" SET "IsHidden" = {hidden} WHERE "Id" = {reviewId}""");
+        Db.Database.ExecuteSqlInterpolatedAsync(
+            $"""UPDATE "Reviews" SET "Status" = {(hidden ? nameof(ReviewStatus.Hidden) : nameof(ReviewStatus.Visible))} WHERE "Id" = {reviewId}""");
 
     /// <summary>Phiên bản dòng (xmin) của Book; đổi mỗi lần dòng bị ghi nên dùng để chứng minh một thao tác có ghi hay không.</summary>
     protected async Task<long> BookXminAsync(Guid bookId) =>
