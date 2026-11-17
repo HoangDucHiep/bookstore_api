@@ -107,7 +107,7 @@ public class AdminReviewModerationTests(PostgresFixture postgres) : ReviewTestBa
     }
 
     [Fact]
-    public async Task SetVisibility_MissingIsHidden_Returns400()
+    public async Task SetVisibility_MissingStatus_Returns400()
     {
         var (admin, book, buyer) = await ArrangeVerifiedBuyerAsync();
         var review = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 5));

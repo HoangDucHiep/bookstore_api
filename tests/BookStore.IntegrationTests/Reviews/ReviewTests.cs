@@ -173,7 +173,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
     }
 
     [Fact]
-    public async Task GetMine_HiddenReview_IsReturnedWithIsHiddenFlag()
+    public async Task GetMine_HiddenReview_IsReturnedWithHiddenStatus()
     {
         var (_, book, buyer) = await ArrangeVerifiedBuyerAsync();
         var review = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 2));
