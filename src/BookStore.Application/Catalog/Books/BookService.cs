@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using BookStore.Application.Catalog.Books.Images;
 using BookStore.Application.Common.Exceptions;
 using BookStore.Application.Common.Interfaces;
+using BookStore.Application.Wishlist;
 using BookStore.Application.Common.Models;
 using BookStore.Domain.Catalog;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,8 @@ namespace BookStore.Application.Catalog.Books;
 /// <summary>
 /// Deleted Book bị lọc bằng global query filter nên mọi truy vấn ở đây (cả admin lẫn public) coi sách đã xóa là không tồn tại.
 /// </summary>
-public class BookService(IAppDbContext db, IClock clock, ICatalogCache cache) : IBookService
+public class BookService(
+    IAppDbContext db, IClock clock, ICatalogCache cache, IWishlistPriceDropNotifier priceDropNotifier) : IBookService
 {
     public Task<PagedResult<BookListItemResponse>> ListAsync(CatalogListQuery query, CancellationToken cancellationToken)
     {
@@ -183,9 +185,12 @@ public class BookService(IAppDbContext db, IClock clock, ICatalogCache cache) : 
         await EnsureReferencesExistAsync(request, cancellationToken);
         await EnsureUniqueAsync(id, slug, isbn, cancellationToken);
 
+        var previousSellingPrice = book.SellingPrice;
         book.Update(title, slug, isbn, request.Description, request.Price, request.DiscountPrice,
             request.Stock, request.PublishedYear, request.Pages, request.CategoryId, request.PublisherId,
             request.IsDiscontinued, request.AuthorIds, clock.UtcNow);
+        // Email giảm giá vào outbox trước SaveChanges để commit cùng giá mới (outbox pattern): giá đổi thì email chắc chắn có, và ngược lại.
+        await priceDropNotifier.EnqueueIfPriceDroppedAsync(book, previousSellingPrice, cancellationToken);
         await SaveWithConflictHandlingAsync(cancellationToken);
         cache.Invalidate(CatalogCacheRegion.Books);
         return await GetAsync(id, cancellationToken);
