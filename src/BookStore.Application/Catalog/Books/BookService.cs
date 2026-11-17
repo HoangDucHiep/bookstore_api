@@ -152,6 +152,10 @@ public class BookService(IAppDbContext db, IClock clock, ICatalogCache cache) : 
         await QueryDetails(b => b.Id == id, cancellationToken)
         ?? throw new NotFoundException("Không tìm thấy sách.");
 
+    // Slug sinh từ tiêu đề không bao giờ có dạng Guid, nên hai cách tra không chồng lấn nhau.
+    public Task<BookDetailResponse> GetByIdOrSlugAsync(string idOrSlug, CancellationToken cancellationToken) =>
+        Guid.TryParse(idOrSlug, out var id) ? GetAsync(id, cancellationToken) : GetBySlugAsync(idOrSlug, cancellationToken);
+
     public async Task<BookDetailResponse> GetBySlugAsync(string slug, CancellationToken cancellationToken)
     {
         var normalized = slug.Trim().ToLowerInvariant();
