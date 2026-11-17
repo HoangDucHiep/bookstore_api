@@ -11,9 +11,9 @@ public interface IReviewService
     /// <summary>Verified Purchase: cần đơn Completed của chính người gọi chứa sách (ForbiddenException nếu không); đã có review thì ConflictException.</summary>
     Task<ReviewResponse> CreateAsync(Guid bookId, ReviewRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Sửa review của chính mình; chưa có thì NotFound, đang bị ẩn thì DomainException.</summary>
-    Task<ReviewResponse> UpdateMineAsync(Guid bookId, ReviewRequest request, CancellationToken cancellationToken);
+    /// <summary>Sửa review của chính mình; review không tồn tại hoặc của người khác thì NotFound, đang bị ẩn thì DomainException.</summary>
+    Task<ReviewResponse> UpdateAsync(Guid reviewId, ReviewRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Xóa cứng review của chính mình; đang bị ẩn thì DomainException (422); sau khi xóa được viết lại.</summary>
-    Task DeleteMineAsync(Guid bookId, CancellationToken cancellationToken);
+    /// <summary>Xóa cứng review của chính mình; của người khác thì NotFound, đang bị ẩn thì DomainException (422); sau khi xóa được viết lại.</summary>
+    Task DeleteAsync(Guid reviewId, CancellationToken cancellationToken);
 }
