@@ -7,6 +7,7 @@ using BookStore.Application.Catalog.Books.Images;
 using BookStore.Application.Catalog.Categories;
 using BookStore.Application.Catalog.Publishers;
 using BookStore.Application.Coupons;
+using BookStore.Application.Emails;
 using BookStore.Application.Orders;
 using BookStore.Application.Payments;
 using BookStore.Application.Profile;
@@ -47,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderExpirer, OrderExpirer>();
         services.AddScoped<IOrderExpirationService, OrderExpirationService>();
         services.AddScoped<IAdminOrderService, AdminOrderService>();
+        services.AddScoped<IAdminEmailOutboxService, AdminEmailOutboxService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IVnPayIpnService, VnPayIpnService>();
         services.AddScoped<IVnPayReturnService, VnPayReturnService>();
