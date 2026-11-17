@@ -98,6 +98,41 @@ public class OrderTransitionTests(PostgresFixture postgres) : OrderTransitionTes
         (await AdminCancelAsync(admin, Guid.NewGuid())).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Theory]
+    [InlineData("Pending", null)]
+    [InlineData("Processing", null)]
+    [InlineData("Expired", null)]
+    [InlineData("NotAStatus", null)]
+    [InlineData("Shipping", "lý do chỉ dành cho hủy")]
+    public async Task UpdateStatus_InvalidRequest_Returns400AndLeavesOrderUnchanged(string status, string? reason)
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin, stock: 10);
+        var customer = await NewCustomerAsync("a@example.com");
+        var order = await PlaceCodOrderAsync(customer, book.Id, 1);
+
+        (await UpdateStatusAsync(admin, order.Id, status, reason)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        (await OrderInDbAsync(order.Id)).Status.Should().Be(OrderStatus.Processing);
+    }
+
+    [Theory]
+    [InlineData("ship")]
+    [InlineData("complete")]
+    [InlineData("cancel")]
+    public async Task OldPostTransitionRoutes_AreGone(string action)
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin, stock: 10);
+        var customer = await NewCustomerAsync("a@example.com");
+        var order = await PlaceCodOrderAsync(customer, book.Id, 1);
+
+        var response = await SendAsync(HttpMethod.Post, $"/api/v1/admin/orders/{order.Id}/{action}", admin);
+
+        response.IsSuccessStatusCode.Should().BeFalse();
+        (await OrderInDbAsync(order.Id)).Status.Should().Be(OrderStatus.Processing);
+    }
+
     [Fact]
     public async Task Transitions_CustomerToken_Returns403_AndAnonymousReturns401()
     {
