@@ -8,7 +8,7 @@ namespace BookStore.Application.Reviews;
 
 /// <summary>
 /// Kiểm duyệt review của Admin (REV-6). Tuân thủ đúng thứ tự khóa để tránh đọc sai trạng thái khi tính lại điểm:
-/// (1) khóa dòng Book bằng <see cref="BookLocking.TryLockBookForUpdateAsync"/>, (2) đổi cờ Hidden và lưu,
+/// (1) khóa dòng Book bằng <see cref="BookLocking.TryLockBookForUpdateAsync"/>, (2) đổi Status và lưu,
 /// (3) gọi <see cref="IBookRatingService.RecalculateAsync"/>, (4) commit rồi invalidate cache sách.
 /// </summary>
 public class AdminReviewService(
@@ -44,7 +44,7 @@ public class AdminReviewService(
         var review = await db.Reviews.SingleOrDefaultAsync(r => r.Id == reviewId, cancellationToken)
                      ?? throw new NotFoundException("Không tìm thấy đánh giá.");
 
-        review.SetHidden(request.IsHidden!.Value, now);
+        review.SetStatus(request.Status!.Value, now);
         await db.SaveChangesAsync(cancellationToken);
 
         await ratingService.RecalculateAsync(bookId, cancellationToken);
@@ -55,8 +55,8 @@ public class AdminReviewService(
             .SingleAsync(cancellationToken);
 
         var response = new AdminReviewResponse(
-            review.Id, review.BookId, review.UserId, reviewerName,
-            review.Rating, review.Comment, review.IsHidden, review.CreatedAt, review.UpdatedAt);
+            review.Id, review.BookId, review.UserId, review.OrderId, reviewerName,
+            review.Rating, review.Title, review.Content, review.Status, review.CreatedAt, review.UpdatedAt);
 
         await transaction.CommitAsync(CancellationToken.None);
 
