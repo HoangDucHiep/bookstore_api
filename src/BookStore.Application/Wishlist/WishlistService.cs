@@ -61,19 +61,19 @@ public class WishlistService(IAppDbContext db, ICurrentUser currentUser, IClock 
         return new PagedResult<WishlistItemResponse>(items, query.Page, query.PageSize, total);
     }
 
-    public async Task AddItemAsync(AddWishlistItemRequest request, CancellationToken cancellationToken)
+    public async Task AddItemAsync(Guid bookId, CancellationToken cancellationToken)
     {
         var userId = RequireUserId();
 
         // Global query filter đã loại sách đã xóa nên sách xóa và sách không tồn tại cùng trả 404.
-        if (!await db.Books.AsNoTracking().AnyAsync(b => b.Id == request.BookId, cancellationToken))
+        if (!await db.Books.AsNoTracking().AnyAsync(b => b.Id == bookId, cancellationToken))
             throw new NotFoundException("Không tìm thấy sách.");
 
         if (await db.WishlistItems.AsNoTracking()
-                .AnyAsync(w => w.UserId == userId && w.BookId == request.BookId, cancellationToken))
+                .AnyAsync(w => w.UserId == userId && w.BookId == bookId, cancellationToken))
             return;
 
-        var item = WishlistItem.Create(userId, request.BookId, clock.UtcNow);
+        var item = WishlistItem.Create(userId, bookId, clock.UtcNow);
         db.WishlistItems.Add(item);
         try
         {

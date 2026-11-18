@@ -18,7 +18,7 @@ namespace BookStore.IntegrationTests.Wishlist;
 public class WishlistTests(PostgresFixture postgres) : CatalogApiTestBase(postgres)
 {
     private const string WishlistUrl = "/api/v1/wishlist";
-    private const string ItemsUrl = "/api/v1/wishlist/items";
+    private const string ItemsUrl = "/api/v1/wishlist";
     private const string CartUrl = "/api/v1/cart";
 
     private sealed record CatalogRefs(Guid CategoryId, Guid PublisherId, Guid AuthorId);
@@ -60,7 +60,7 @@ public class WishlistTests(PostgresFixture postgres) : CatalogApiTestBase(postgr
     }
 
     private async Task AddAsync(string token, Guid bookId) =>
-        (await SendAsync(HttpMethod.Post, ItemsUrl, token, new AddWishlistItemRequest(bookId)))
+        (await SendAsync(HttpMethod.Post, $"{ItemsUrl}/{bookId}", token))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
 
     private Task<HttpResponseMessage> MoveAsync(string token, Guid bookId, object? body = null) =>
@@ -71,7 +71,7 @@ public class WishlistTests(PostgresFixture postgres) : CatalogApiTestBase(postgr
     {
         var id = Guid.NewGuid();
         (await SendAsync(HttpMethod.Get, WishlistUrl)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await SendAsync(HttpMethod.Post, ItemsUrl, body: new AddWishlistItemRequest(id)))
+        (await SendAsync(HttpMethod.Post, $"{ItemsUrl}/{id}"))
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await SendAsync(HttpMethod.Delete, $"{ItemsUrl}/{id}")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await SendAsync(HttpMethod.Post, $"{ItemsUrl}/{id}/move-to-cart")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -103,7 +103,7 @@ public class WishlistTests(PostgresFixture postgres) : CatalogApiTestBase(postgr
         var customer = await SignUpCustomerAsync();
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ =>
-            SendAsync(HttpMethod.Post, ItemsUrl, customer, new AddWishlistItemRequest(book.Id))));
+            SendAsync(HttpMethod.Post, $"{ItemsUrl}/{book.Id}", customer)));
 
         responses.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.NoContent);
         (await Db.WishlistItems.AsNoTracking().CountAsync()).Should().Be(1);
@@ -117,12 +117,13 @@ public class WishlistTests(PostgresFixture postgres) : CatalogApiTestBase(postgr
         await SendAsync(HttpMethod.Delete, $"/api/v1/admin/books/{book.Id}", admin);
         var customer = await SignUpCustomerAsync();
 
-        (await SendAsync(HttpMethod.Post, ItemsUrl, customer, new AddWishlistItemRequest(book.Id)))
+        (await SendAsync(HttpMethod.Post, $"{ItemsUrl}/{book.Id}", customer))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Post, ItemsUrl, customer, new AddWishlistItemRequest(Guid.NewGuid())))
+        (await SendAsync(HttpMethod.Post, $"{ItemsUrl}/{Guid.NewGuid()}", customer))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Post, ItemsUrl, customer, new AddWishlistItemRequest(Guid.Empty)))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Guid rỗng khớp route nhưng không có sách nào mang Id đó.
+        (await SendAsync(HttpMethod.Post, $"{ItemsUrl}/{Guid.Empty}", customer))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
