@@ -17,6 +17,9 @@ services:
       retries: 10
 
   api:
+    # CD kéo image đã build sẵn trên GitHub Actions (scripts/deploy-ec2.sh đặt IMAGE_TAG = SHA commit).
+    # Vẫn giữ build để chạy tay: docker compose ... up -d --build.
+    image: ghcr.io/hoangduchiep/bookstore_api:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile

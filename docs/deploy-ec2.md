@@ -90,6 +90,8 @@ VNPay gửi `TmnCode` và `HashSecret` mới về email. Cập nhật `.env.prod
 
 ## 7. Cập nhật, sao lưu, dọn dẹp
 
+Khi đã bật CD (mục 9), mỗi lần merge vào `main` sẽ tự deploy. Cập nhật bằng tay (build ngay trên máy):
+
 ```bash
 git pull
 set -a; . ./.env.prod; set +a
@@ -107,3 +109,48 @@ Khi không dùng nữa hãy dừng hoặc xóa máy EC2 và Elastic IP để tr�
 - `ForwardedHeaders__KnownNetworks=172.16.0.0/12` là dải mạng bridge mặc định của Docker, nơi Caddy chạy. Nhờ đó rate limiter thấy IP thật của khách. Nếu thấy mọi người dùng chung một giới hạn, kiểm tra lại dải mạng bằng `docker network inspect`.
 - Ảnh upload lưu trên đĩa của máy (volume `uploads`). Mất máy là mất ảnh; dùng R2 (`docs/r2-storage.md`) nếu cần bền hơn.
 - Email demo chỉ gửi được tới người nhận mà Resend cho phép, xem `docs/resend-email.md`.
+
+## 9. Deploy tự động (CD)
+
+`.github/workflows/cd.yml` chạy sau mỗi lần CI xanh trên `main`:
+
+```text
+CI xanh trên main
+  → build image Docker trên GitHub Actions, đẩy lên GHCR với tag = SHA commit (và latest)
+  → SSH vào EC2, chạy scripts/deploy-ec2.sh <sha>: git pull, docker compose pull api, up -d
+  → curl https://<EC2_HOST>/health tới khi trả 200 (tối đa 2 phút)
+```
+
+Build trên runner của GitHub thay vì trên máy 1 GB RAM, và khóa Six Labors chỉ cần nằm ở GitHub secret.
+
+### Thiết lập một lần
+
+1. **Khóa SSH riêng cho GitHub** (trên máy của bạn, không dùng khóa cá nhân):
+   ```bash
+   ssh-keygen -t ed25519 -f gh-deploy -N "" -C "github-deploy"
+   ```
+   Thêm nội dung `gh-deploy.pub` vào cuối `~/.ssh/authorized_keys` của user `ubuntu` trên EC2.
+2. **Fingerprint của server** (trên máy của bạn): `ssh-keyscan <domain>`. Giữ lại toàn bộ kết quả.
+3. **GitHub, Settings → Environments:** tạo environment `production`. Có thể bật *Required reviewers* để mỗi lần deploy phải bấm duyệt.
+4. **Secrets của environment `production`:**
+
+   | Secret | Giá trị |
+   |---|---|
+   | `EC2_HOST` | Domain của máy (vd `bookstore.hoanghiep.online`); dùng cho cả SSH lẫn kiểm tra `/health` |
+   | `EC2_SSH_KEY` | Toàn bộ nội dung file `gh-deploy` (khóa riêng) |
+   | `EC2_KNOWN_HOSTS` | Kết quả `ssh-keyscan` ở bước 2 |
+
+   `SIXLABORS_LICENSE_KEY` đã có ở secret của repo.
+5. **Cổng 22:** runner của GitHub dùng IP thay đổi liên tục, nên security group phải cho SSH từ mọi nơi (`0.0.0.0/0`). Bù lại, chỉ cho đăng nhập bằng khóa: trong `/etc/ssh/sshd_config` đặt `PasswordAuthentication no`, rồi `sudo systemctl restart ssh`. Cách chặt hơn là AWS SSM Run Command (không mở cổng 22), đổi lại phải cấu hình IAM.
+6. **Lần đầu sau khi merge:** CD đẩy package `bookstore_api` lên GHCR ở chế độ private. Vào GitHub → Packages → `bookstore_api` → Package settings → đổi *visibility* sang **Public**, để EC2 kéo image không cần đăng nhập. Sau đó chạy lại job CD (Actions → CD → *Re-run jobs*).
+
+### Quay lại bản cũ
+
+Mỗi image có tag là SHA commit. Trên EC2:
+
+```bash
+bash ~/bookstore_api/scripts/deploy-ec2.sh <sha-của-bản-cũ>
+```
+
+Migration chỉ chạy tiến khi API khởi động. Trước khi deploy bản có migration đổi schema, hãy sao lưu DB (mục 7), vì quay lại image cũ không tự đảo ngược schema.
+
