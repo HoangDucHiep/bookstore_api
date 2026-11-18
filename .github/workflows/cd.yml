@@ -66,7 +66,7 @@ jobs:
           printf '%s
 ' "$SSH_KEY" > ~/.ssh/deploy_key
           # git pull trước khi gọi script, để lần deploy đầu (máy chưa có scripts/deploy-ec2.sh) vẫn chạy được.
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes ubuntu@"$HOST"             "cd ~/bookstore_api && git pull --ff-only && bash scripts/deploy-ec2.sh $TAG"
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes ubuntu@"$HOST" "cd ~/bookstore_api && git pull --ff-only && bash scripts/deploy-ec2.sh $TAG"
 
       - name: Kiểm tra /health
         env:
