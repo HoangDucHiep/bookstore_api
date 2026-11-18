@@ -20,19 +20,19 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
         Ok(await wishlistService.ListAsync(query, cancellationToken));
 
     /// <summary>Thêm sách vào wishlist; thêm trùng vẫn thành công (idempotent).</summary>
-    [HttpPost("items")]
+    [HttpPost("{bookId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> AddItemAsync(AddWishlistItemRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> AddItemAsync(Guid bookId, CancellationToken cancellationToken)
     {
-        await wishlistService.AddItemAsync(request, cancellationToken);
+        await wishlistService.AddItemAsync(bookId, cancellationToken);
         return NoContent();
     }
 
     /// <summary>Xóa sách khỏi wishlist; sách không có trong wishlist vẫn trả 204 (idempotent).</summary>
-    [HttpDelete("items/{bookId:guid}")]
+    [HttpDelete("{bookId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> RemoveItemAsync(Guid bookId, CancellationToken cancellationToken)
@@ -42,7 +42,7 @@ public class WishlistController(IWishlistService wishlistService) : ControllerBa
     }
 
     /// <summary>Chuyển một sách từ wishlist sang giỏ hàng theo quy tắc của giỏ (tồn kho, ngừng bán, đã xóa); body {quantity} tùy chọn, mặc định 1.</summary>
-    [HttpPost("items/{bookId:guid}/move-to-cart")]
+    [HttpPost("{bookId:guid}/move-to-cart")]
     [ProducesResponseType<CartResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]

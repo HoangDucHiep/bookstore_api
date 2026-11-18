@@ -40,17 +40,13 @@ public class BooksController(IBookService bookService) : ControllerBase
         Guid id, [FromQuery] RelatedBooksQuery query, CancellationToken cancellationToken) =>
         Ok(await bookService.GetRelatedAsync(id, query, cancellationToken));
 
-    /// <summary>Xem chi tiết sách theo ID (sách ngừng bán vẫn xem được kèm cờ isDiscontinued; sách đã xóa trả 404).</summary>
-    [HttpGet("{id:guid}")]
+    /// <summary>
+    /// Xem chi tiết sách theo ID hoặc slug (PRD: <c>GET /books/{idOrSlug}</c>); giá trị parse được thành Guid thì tra theo ID.
+    /// Sách ngừng bán vẫn xem được kèm cờ isDiscontinued; sách đã xóa trả 404.
+    /// </summary>
+    [HttpGet("{idOrSlug}")]
     [ProducesResponseType<BookDetailResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        Ok(await bookService.GetAsync(id, cancellationToken));
-
-    /// <summary>Xem chi tiết sách theo slug.</summary>
-    [HttpGet("slug/{slug}")]
-    [ProducesResponseType<BookDetailResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetBySlugAsync(string slug, CancellationToken cancellationToken) =>
-        Ok(await bookService.GetBySlugAsync(slug, cancellationToken));
+    public async Task<IActionResult> GetAsync(string idOrSlug, CancellationToken cancellationToken) =>
+        Ok(await bookService.GetByIdOrSlugAsync(idOrSlug, cancellationToken));
 }

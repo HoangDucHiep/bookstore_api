@@ -25,7 +25,7 @@ public class OrdersController(ICheckoutService checkoutService, IOrderService or
     /// Checkout toàn bộ giỏ hàng thành một đơn COD (Processing, chưa thanh toán). Giá, tổng tiền và tồn kho do server tính và trừ trong một transaction.
     /// 409 nếu giỏ có item ngừng bán/đã xóa/vượt tồn kho (body liệt kê trong <c>invalidItems</c>); 422 nếu giỏ trống, coupon không còn hợp lệ (<c>couponReason</c>) hoặc phương thức thanh toán chưa hỗ trợ.
     /// </summary>
-    [HttpPost("checkout")]
+    [HttpPost]
     [ProducesResponseType<OrderResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
