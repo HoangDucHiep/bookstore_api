@@ -2,8 +2,8 @@
 
 RESTful backend API cho cửa hàng sách trực tuyến, xây dựng bằng **ASP.NET Core (.NET 10)** và **PostgreSQL 16** theo Clean Architecture đơn giản, tổ chức theo từng feature.
 
-- **Live Swagger:** https://bookstore.hoanghiep.online/swagger (API chạy trên AWS EC2, xem [docs/deploy-ec2.md](docs/deploy-ec2.md))
-- **Swagger Docker local:** `http://localhost:8080/swagger` (chỉ bật ở môi trường `Development`)
+- **Live Swagger:** https://bookstore.hoanghiep.online/swagger (API chạy trên AWS EC2, xem [docs/deploy-ec2.md](docs/deploy-ec2.md); máy có thể được tắt ngoài giờ demo để tiết kiệm chi phí)
+- **Swagger Docker local:** `http://localhost:8080/swagger` (bật ở mọi môi trường, tắt bằng `Swagger__Enabled=false`)
 - **Health check:** `GET /health` hoặc `GET /api/v1/health`
 
 ---
@@ -18,26 +18,29 @@ RESTful backend API cho cửa hàng sách trực tuyến, xây dựng bằng **A
 
 ### Catalog & Upload ảnh
 - Public: tìm kiếm sách theo tiêu đề/tác giả/ISBN, lọc theo danh mục (gồm cả danh mục con), tác giả, nhà xuất bản, khoảng giá, trạng thái còn hàng, điểm đánh giá tối thiểu; sắp xếp và phân trang (`page`, `pageSize` mặc định 20, tối đa 100).
-- Public: chi tiết sách theo `id` hoặc `slug`, danh sách sách bán chạy (`/best-sellers`), sách mới (`/newest`), sách liên quan (`/{id}/related`), cùng endpoint đọc danh mục, tác giả, nhà xuất bản.
+- Public: chi tiết sách theo `id` hoặc `slug` qua một endpoint `GET /api/v1/books/{idOrSlug}`, danh sách sách bán chạy (`/best-sellers`), sách mới (`/newest`), sách liên quan (`/{id}/related`), cùng endpoint đọc danh mục, tác giả, nhà xuất bản.
 - Cache danh mục và sách nổi bật bằng `IMemoryCache` theo phân vùng, tự động invalidate khi admin cập nhật catalog hoặc khi đơn hàng/đánh giá làm thay đổi dữ liệu.
 - Admin: CRUD danh mục (tối đa 2 cấp cha–con), tác giả, nhà xuất bản, sách (soft delete, gán nhiều tác giả, cờ `IsDiscontinued`).
 - Upload ảnh sách (tối đa 6 ảnh/sách, đặt ảnh chính, sắp xếp thứ tự, xóa) và ảnh đại diện: kiểm tra **magic bytes** (chỉ jpg/png/webp, tối đa 5 MB), đặt tên GUID, giải mã & resize tối đa 1200px (kèm thumbnail 300px) sang WebP bằng `SixLabors.ImageSharp`, lưu qua `IFileStorage` (Local hoặc Cloudflare R2).
 
 ### Giỏ hàng, Wishlist & Coupon
 - Giỏ hàng: xem giỏ (tính tạm tính theo `SellingPrice = DiscountPrice ?? Price`, đánh dấu item không hợp lệ, xem trước giảm giá coupon), thêm/sửa số lượng/xóa item, xóa toàn bộ giỏ.
-- Wishlist: xem danh sách (phân trang), thêm (idempotent), xóa, chuyển item sang giỏ hàng.
+- Wishlist: xem danh sách (phân trang), thêm (`POST /api/v1/wishlist/{bookId}`, idempotent), xóa (`DELETE /api/v1/wishlist/{bookId}`), chuyển item sang giỏ hàng (`POST /api/v1/wishlist/{bookId}/move-to-cart`).
+- Email báo giảm giá: khi admin giảm giá bán của sách, mỗi người có sách đó trong wishlist (đã xác nhận email, đang hoạt động) nhận email qua outbox, ghi cùng transaction với giá mới.
 - Coupon: Admin CRUD coupon (`Percent` hoặc `FixedAmount`, `MinOrderAmount`, `MaxDiscountAmount`, `UsageLimit`, `PerUserLimit`, soft delete); Customer kiểm tra/xem trước coupon trên giỏ hàng (`POST /api/v1/coupons/validate`).
 
 ### Đặt hàng, Thanh toán (COD & VNPay) & Đánh giá
-- Checkout nguyên tử trong **một transaction**: kiểm tra sách, trừ tồn kho bằng câu cập nhật có điều kiện (chống âm kho khi mua song song), tăng `UsedCount` coupon nguyên tử, sinh mã đơn `BK{yyyyMMdd}-{NNNN}` theo giờ Việt Nam qua `OrderNumberCounter`, snapshot tên và giá sách, xóa giỏ, ghi email vào `EmailOutbox`.
+- Checkout (`POST /api/v1/orders`) nguyên tử trong **một transaction**: kiểm tra sách, trừ tồn kho bằng câu cập nhật có điều kiện (chống âm kho khi mua song song), tăng `UsedCount` coupon nguyên tử, sinh mã đơn `BK{yyyyMMdd}-{NNNN}` theo giờ Việt Nam qua `OrderNumberCounter`, snapshot tên và giá sách, xóa giỏ, ghi email vào `EmailOutbox`.
 - Hỗ trợ **COD** (tạo đơn `Processing` + `Unpaid`, đánh dấu `Paid` khi `Completed`) và **VNPay Sandbox** (tạo đơn `Pending` + `Unpaid`, hạn thanh toán mặc định 15 phút).
 - Thanh toán VNPay: `POST /api/v1/payments/vnpay/create` tạo `PaymentTransaction` với `TxnRef` duy nhất cho mỗi lần thử và trả `paymentUrl` ký HMAC-SHA512; `GET /api/v1/payments/vnpay/return` chỉ xác thực chữ ký để hiển thị; `GET /api/v1/payments/vnpay/ipn` là nguồn sự thật duy nhất cập nhật đơn/giao dịch (idempotent, lưu `RawData`, xử lý thanh toán đến muộn theo [ADR 0001](docs/adr/0001-late-vnpay-payment-on-expired-order.md)).
-- Hủy đơn (Customer hủy đơn VNPay `Pending` hoặc COD `Processing`; Admin hủy đơn `Pending`/`Processing`, đơn đã `Paid` chuyển `Refunded`) và hoàn tồn kho + hoàn lượt coupon trong transaction. Admin cập nhật trạng thái giao hàng (`ship`, `complete`).
-- Job nền hết hạn đơn (`ExpireOrdersWorker` / PR #61 trên nhánh `feat/23-expire-orders-job`): định kỳ quét đơn VNPay `Pending` + `Unpaid` quá `ExpiresAt`, khóa từng đơn trong transaction riêng để chuyển `Expired`, hoàn tồn kho, hoàn lượt coupon và ghi email thông báo.
-- Review: Customer có đơn `Completed` chứa sách mới được đánh giá (1–5 sao, 1 review/sách/user), sửa/xóa review của mình (trừ review đang bị ẩn), tự động tính lại `AverageRating` và `ReviewCount` trong cùng transaction; Admin ẩn/hiện review vi phạm.
+- Hủy đơn (Customer hủy đơn VNPay `Pending` hoặc COD `Processing`; Admin hủy đơn `Pending`/`Processing`, đơn đã `Paid` chuyển `Refunded`) và hoàn tồn kho + hoàn lượt coupon trong transaction. Admin chuyển trạng thái đơn qua `PUT /api/v1/admin/orders/{id}/status` với `status` là `Shipping`, `Completed` hoặc `Cancelled` (kèm `reason` khi hủy), theo đúng state machine.
+- Job nền hết hạn đơn (`ExpireOrdersWorker`): định kỳ quét đơn VNPay `Pending` + `Unpaid` quá `ExpiresAt`, khóa từng đơn trong transaction riêng để chuyển `Expired`, hoàn tồn kho, hoàn lượt coupon và ghi email thông báo.
+- Review: Customer có đơn `Completed` chứa sách mới được đánh giá (`POST /api/v1/books/{id}/reviews`, 1–5 sao, tiêu đề và nội dung tùy chọn, 1 review/sách/user, gắn với đơn `Completed` gần nhất chứa sách); sửa/xóa review của mình qua `PUT`/`DELETE /api/v1/reviews/{id}` (trừ review đang bị ẩn); tự động tính lại `AverageRating` và `ReviewCount` trong cùng transaction; Admin ẩn/hiện review qua `PUT /api/v1/admin/reviews/{id}/visibility` với `status` là `Visible` hoặc `Hidden`.
 
 ### Email Outbox, Thống kê Admin & Vận hành
 - `EmailOutbox` + `EmailOutboxWorker`: ghi email vào DB trong cùng transaction nghiệp vụ, gửi bất đồng bộ qua SMTP (MailKit/Mailpit ở dev) hoặc Resend HTTP API (prod), retry tối đa 5 lần với exponential backoff, HTML-encode mọi biến template.
+- Admin xem email outbox (`GET /api/v1/admin/email-outbox`, lọc `status`, không trả nội dung email vì có chứa token).
+- Admin quản lý user (`GET /api/v1/admin/users`, lọc `role`, `isActive`, tìm theo email hoặc họ tên) và khóa/mở khóa (`PUT /api/v1/admin/users/{id}/active`); khóa thì thu hồi mọi refresh token, không khóa được tài khoản Admin.
 - Thống kê Admin (`/api/v1/admin/stats`): tổng quan (`overview`), doanh thu theo ngày/tháng giờ Việt Nam (`revenue`, loại bỏ đơn `Expired`/`Cancelled`/hoàn tiền/late payment), top sách bán chạy (`top-books`).
 - Bảo mật & quan sát: `ProblemDetails` (RFC 7807) kèm `traceId`, FluentValidation filter, Rate Limiting (`auth`, `global`, `coupon-validate`), CORS theo môi trường, Security Headers, Forwarded Headers cho reverse proxy, Serilog (console + file theo ngày) kèm `X-Correlation-Id`.
 
@@ -94,6 +97,7 @@ erDiagram
     Users ||--o{ Orders : places
     Users ||--o{ CouponUsages : uses
     Users ||--o{ Reviews : writes
+    Orders ||--o{ Reviews : verifies
 
     Categories ||--o{ Categories : parent_of
     Categories ||--o{ Books : categorizes
@@ -310,9 +314,11 @@ erDiagram
         uuid Id PK
         uuid BookId FK
         uuid UserId FK
+        uuid OrderId FK
         int Rating
-        string Comment
-        bool IsHidden
+        string Title
+        string Content
+        string Status
     }
 
     EmailOutbox {
@@ -342,7 +348,7 @@ sequenceDiagram
     participant VNPay as VNPay Sandbox
     participant Job as ExpireOrdersWorker (PR #61)
 
-    Customer->>API: POST /api/v1/orders/checkout (PaymentMethod = VNPay)
+    Customer->>API: POST /api/v1/orders (PaymentMethod = VNPay)
     API->>DB: Begin Transaction
     API->>DB: Trừ kho nguyên tử + tăng UsedCount coupon + sinh OrderNumber
     API->>DB: Lưu Order (Pending/Unpaid, ExpiresAt) + OrderItems + EmailOutbox + xóa giỏ
@@ -383,6 +389,20 @@ sequenceDiagram
         Job->>DB: Mỗi đơn 1 transaction: Order -> Expired, hoàn kho, hoàn lượt coupon, queue email
     end
 ```
+
+Luồng này đã được kiểm chứng end to end với **VNPay Sandbox** trên bản deploy: tạo URL thanh toán, IPN tự đến, đơn chuyển `Processing` + `Paid`, IPN lặp trả `02`.
+
+### Kịch bản test VNPay
+
+1. Đăng nhập tài khoản khách demo (`POST /api/v1/auth/login`), bấm **Authorize** trên Swagger và dán access token.
+2. Thêm sách vào giỏ: `POST /api/v1/cart/items` với `{ "bookId": "...", "quantity": 1 }`.
+3. Lấy địa chỉ (`GET /api/v1/me/addresses`) hoặc tạo mới (`POST /api/v1/me/addresses`).
+4. Checkout: `POST /api/v1/orders` với `{ "addressId": "...", "paymentMethod": "VNPay" }`. Đơn ở trạng thái `Pending` + `Unpaid`.
+5. Tạo URL thanh toán: `POST /api/v1/payments/vnpay/create` với `{ "orderId": "..." }`, mở `paymentUrl` trên trình duyệt.
+6. Chọn ngân hàng **NCB** và nhập thẻ test trong tài liệu VNPay Sandbox (tại thời điểm viết: số thẻ `9704198526191432198`, tên `NGUYEN VAN A`, ngày phát hành `07/15`, OTP `123456`).
+7. Sau khi trả tiền, `GET /api/v1/orders/{id}` phải cho `Processing` + `Paid` (IPN đã đến; ReturnUrl không đổi trạng thái).
+8. Thử IPN lặp: lấy chuỗi query `vnp_*` trên URL redirect về ReturnUrl, gọi `GET /api/v1/payments/vnpay/ipn?<chuỗi đó>`. Kết quả phải là `{"RspCode":"02","Message":"Order already confirmed"}`.
+9. Thử sai chữ ký: sửa một tham số (ví dụ `vnp_Amount`) rồi gọi lại IPN. Kết quả phải là `{"RspCode":"97","Message":"Invalid signature"}`.
 
 ---
 
@@ -535,11 +555,15 @@ Khi build/test ở cấu hình `Release`, cần đặt `SixLaborsLicenseKey` the
 - **VNPay IPN khi chạy local:** VNPay Sandbox gọi IPN qua HTTPS từ Internet vào endpoint `GET /api/v1/payments/vnpay/ipn`, nên khi test IPN ở máy cá nhân cần expose API qua tunnel (như ngrok hoặc cloudflared) và khai báo đúng URL trên cổng merchant VNPay (xem [docs/vnpay-configuration.md](docs/vnpay-configuration.md)).
 - **Build Release / Docker cần license ImageSharp:** `SixLabors.ImageSharp` 4.x chỉ cho phép build không cần khóa ở `Debug`; bản `Release` và Docker build yêu cầu `SixLaborsLicenseKey` (xem [docs/imagesharp-license.md](docs/imagesharp-license.md)).
 - **Lưu trữ & SMTP trên nền tảng free tier:** nhiều dịch vụ free tier chặn cổng SMTP và xóa file local khi restart container; ở production nên chuyển sang `Email__Provider=Resend` và `Storage__Provider=R2`, đồng thời lưu ý cold start khi free tier ngủ.
+- **Access token sau khi khóa user:** khóa tài khoản thu hồi ngay mọi refresh token, nhưng access token JWT đã phát vẫn dùng được tới khi hết hạn (tối đa 15 phút).
+- **Job nền chạy nhiều instance:** `EmailOutboxWorker` và `ExpireOrdersWorker` chưa có khóa giữa nhiều instance (ví dụ `SELECT ... FOR UPDATE SKIP LOCKED`), nên chạy nhiều bản API cùng lúc có thể gửi email trùng. Bản deploy hiện chỉ chạy một instance.
+- **Rate limiter trên IPN:** giới hạn chung (100 request/phút/IP) vẫn áp lên `GET /api/v1/payments/vnpay/ipn`; nếu VNPay gọi dồn nhiều IPN từ cùng IP thì có thể bị chặn tạm thời và VNPay sẽ gọi lại.
 
 ---
 
 ## Hướng phát triển
 
 - Hỗ trợ tìm kiếm không dấu bằng extension `unaccent` của PostgreSQL.
-- Bổ sung các tính năng P2 còn lại trong [PRD.md](PRD.md): Admin khóa/mở khóa tài khoản user, Admin xem danh sách `EmailOutbox`, thông báo giảm giá cho sách trong Wishlist.
+- Khóa giữa nhiều instance cho job nền để chạy được nhiều bản API.
+- Thu hồi access token ngay khi khóa user (kiểm tra `IsActive` theo phiên hoặc danh sách token bị thu hồi).
 - Bổ sung trang frontend hoặc client mẫu kết nối các luồng Checkout, VNPay và Swagger.
