@@ -29,9 +29,13 @@ public class BookConfiguration : IEntityTypeConfiguration<Book>
         builder.HasIndex(b => b.IsDiscontinued);
         builder.HasIndex(b => b.CreatedAt);
 
-        builder.ToTable(t => t.HasCheckConstraint(
-            "CK_Books_DiscountPrice",
-            "\"DiscountPrice\" IS NULL OR (\"DiscountPrice\" >= 0 AND \"DiscountPrice\" < \"Price\")"));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint(
+                "CK_Books_DiscountPrice",
+                "\"DiscountPrice\" IS NULL OR (\"DiscountPrice\" >= 0 AND \"DiscountPrice\" < \"Price\")");
+            t.HasCheckConstraint("CK_Books_Stock", "\"Stock\" >= 0");
+        });
 
         builder.HasQueryFilter(b => !b.IsDeleted);
 

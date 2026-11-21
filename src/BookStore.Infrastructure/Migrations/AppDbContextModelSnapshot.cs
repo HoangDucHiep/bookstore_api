@@ -149,6 +149,8 @@ namespace BookStore.Infrastructure.Migrations
                     b.ToTable("Books", null, t =>
                         {
                             t.HasCheckConstraint("CK_Books_DiscountPrice", "\"DiscountPrice\" IS NULL OR (\"DiscountPrice\" >= 0 AND \"DiscountPrice\" < \"Price\")");
+
+                            t.HasCheckConstraint("CK_Books_Stock", "\"Stock\" >= 0");
                         });
                 });
 
