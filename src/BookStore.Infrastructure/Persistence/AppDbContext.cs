@@ -2,6 +2,7 @@ using BookStore.Application.Common.Interfaces;
 using BookStore.Domain.Catalog;
 using BookStore.Domain.Coupons;
 using BookStore.Domain.Email;
+using BookStore.Domain.Locations;
 using BookStore.Domain.Orders;
 using BookStore.Domain.Reviews;
 using BookStore.Domain.Shopping;
@@ -18,6 +19,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<EmailToken> EmailTokens => Set<EmailToken>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<Province> Provinces => Set<Province>();
+    public DbSet<Ward> Wards => Set<Ward>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Author> Authors => Set<Author>();
     public DbSet<Publisher> Publishers => Set<Publisher>();

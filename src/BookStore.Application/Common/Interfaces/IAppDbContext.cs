@@ -1,6 +1,7 @@
 using BookStore.Domain.Catalog;
 using BookStore.Domain.Coupons;
 using BookStore.Domain.Email;
+using BookStore.Domain.Locations;
 using BookStore.Domain.Orders;
 using BookStore.Domain.Reviews;
 using BookStore.Domain.Shopping;
@@ -18,6 +19,8 @@ public interface IAppDbContext
     DbSet<EmailToken> EmailTokens { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<Address> Addresses { get; }
+    DbSet<Province> Provinces { get; }
+    DbSet<Ward> Wards { get; }
     DbSet<Category> Categories { get; }
     DbSet<Author> Authors { get; }
     DbSet<Publisher> Publishers { get; }

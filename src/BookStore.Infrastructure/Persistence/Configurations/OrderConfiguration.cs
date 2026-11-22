@@ -24,9 +24,8 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.ReceiverName).HasMaxLength(200).IsRequired();
         builder.Property(o => o.ReceiverPhone).HasMaxLength(30).IsRequired();
         builder.Property(o => o.Province).HasMaxLength(200).IsRequired();
-        builder.Property(o => o.District).HasMaxLength(200).IsRequired();
         builder.Property(o => o.Ward).HasMaxLength(200).IsRequired();
-        builder.Property(o => o.Street).HasMaxLength(500).IsRequired();
+        builder.Property(o => o.AddressLine).HasMaxLength(500).IsRequired();
         builder.Property(o => o.Note).HasMaxLength(Order.NoteMaxLength);
         builder.Property(o => o.CancelReason).HasMaxLength(500);
 

@@ -53,7 +53,7 @@ public class CheckoutTests(PostgresFixture postgres) : CheckoutTestBase(postgres
 
         var stored = await Db.Orders.AsNoTracking().Include(o => o.Items).SingleAsync();
         stored.Note.Should().Be("Giao giờ hành chính");
-        (stored.ReceiverName, stored.Street).Should().Be(("Nguyễn An", "1 Xuân Thủy"));
+        (stored.ReceiverName, stored.AddressLine).Should().Be(("Nguyễn An", "1 Xuân Thủy"));
         stored.CreatedAt.Should().BeCloseTo(Clock.UtcNow, TimeSpan.FromSeconds(1));
     }
 

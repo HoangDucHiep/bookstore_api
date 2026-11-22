@@ -13,3 +13,5 @@ TestResults/
 # Six Labors license (never commit)
 sixlabors.lic
 *.lic
+
+docs

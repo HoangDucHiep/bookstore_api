@@ -174,7 +174,7 @@ public class OrderHistoryTests(PostgresFixture postgres) : CheckoutTestBase(post
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         (await SendAsync(HttpMethod.Put, $"/api/v1/me/addresses/{customer.AddressId}", customer.Token,
-            new AddressRequest("Người Khác", "0999999999", "TP HCM", "Quận 1", "Bến Nghé", "99 Lê Lợi", true)))
+            new AddressRequest("Người Khác", "0999999999", TestLocations.HoChiMinhCode, TestLocations.SaiGonWardCode, "99 Lê Lợi", true)))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         var list = await GetOrdersAsync(customer);
@@ -193,7 +193,7 @@ public class OrderHistoryTests(PostgresFixture postgres) : CheckoutTestBase(post
         detail.PaymentStatus.Should().Be(PaymentStatus.Unpaid);
         detail.Note.Should().Be("Gọi trước khi giao");
         detail.ShippingAddress.Should().Be(new OrderAddressResponse(
-            "Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy"));
+            "Nguyễn An", "0901234567", TestLocations.HanoiName, TestLocations.CauGiayWardName, "1 Xuân Thủy"));
 
         var item = detail.Items.Single();
         item.Should().Be(new OrderItemResponse(book.Id, "Tên gốc", 80_000m, 2, 160_000m));

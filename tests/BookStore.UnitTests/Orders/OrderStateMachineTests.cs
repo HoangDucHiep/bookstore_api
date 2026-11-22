@@ -10,7 +10,7 @@ public class OrderStateMachineTests
     private static readonly DateTime Now = new(2026, 11, 28, 3, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime Later = Now.AddHours(2);
     private static readonly ShippingAddressSnapshot Address =
-        new("Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy");
+        new("Nguyễn An", "0901234567", "Hà Nội", "Dịch Vọng", "1 Xuân Thủy");
 
     // Order chỉ có factory COD Processing; các trạng thái còn lại dựng bằng reflection vì IPN/job hết hạn thuộc ticket khác.
     private static Order OrderIn(OrderStatus status, PaymentMethod method, PaymentStatus payment)

@@ -55,7 +55,7 @@ public abstract class CheckoutTestBase(PostgresFixture postgres) : CatalogApiTes
     {
         var token = await SignUpCustomerAsync(email);
         var response = await SendAsync(HttpMethod.Post, "/api/v1/me/addresses", token,
-            new AddressRequest("Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy", true));
+            new AddressRequest("Nguyễn An", "0901234567", TestLocations.HanoiCode, TestLocations.CauGiayWardCode, "1 Xuân Thủy", true));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var address = (await response.Content.ReadFromJsonAsync<AddressResponse>())!;
         return new Customer(token, address.Id, email);

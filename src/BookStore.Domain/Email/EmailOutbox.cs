@@ -38,6 +38,8 @@ public class EmailOutbox
         Status = EmailStatus.Sent;
         SentAt = now;
         LastError = null;
+        // Body chứa link có token xác nhận/đặt lại mật khẩu; đã gửi xong thì không cần giữ lại.
+        Body = "";
     }
 
     /// <summary>Ghi nhận lần gửi lỗi: hẹn gửi lại sau 2, 4, 8, 16 phút; lần thứ 5 thì chuyển Failed.</summary>

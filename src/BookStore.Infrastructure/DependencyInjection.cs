@@ -41,14 +41,17 @@ public static class DependencyInjection
         services.AddScoped<IEmailOutboxProcessor, EmailOutboxProcessor>();
         services.AddHostedService<EmailOutboxWorker>();
         services.AddHostedService<ExpireOrdersWorker>();
+        services.AddHostedService<DataCleanupWorker>();
         services.AddOptions<JwtOptions>().Bind(config.GetSection(JwtOptions.SectionName)).ValidateOnStart();
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.Configure<AdminOptions>(config.GetSection(AdminOptions.SectionName));
         services.Configure<DatabaseOptions>(config.GetSection(DatabaseOptions.SectionName));
         services.Configure<DemoSeedOptions>(config.GetSection(DemoSeedOptions.SectionName));
-        // Migration phải chạy trước AdminSeeder và DemoSeeder.
+        // Migration phải chạy trước các seeder; đơn vị hành chính là dữ liệu tham chiếu nên seed trước cả Admin/Demo.
         services.AddHostedService<DatabaseMigrationHostedService>();
+        services.AddScoped<AdministrativeUnitSeeder>();
+        services.AddHostedService<AdministrativeUnitSeedHostedService>();
         services.AddScoped<AdminSeeder>();
         services.AddHostedService<AdminSeedHostedService>();
         services.AddScoped<DemoSeeder>();

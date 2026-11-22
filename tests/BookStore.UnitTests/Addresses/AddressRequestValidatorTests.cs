@@ -8,7 +8,7 @@ public class AddressRequestValidatorTests
     private readonly AddressRequestValidator _validator = new();
 
     private static AddressRequest Valid() =>
-        new("Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy", false);
+        new("Nguyễn An", "0901234567", "1", "166", "1 Xuân Thủy", false);
 
     [Fact]
     public void Validate_ValidRequest_Passes() => _validator.Validate(Valid()).IsValid.Should().BeTrue();
@@ -32,17 +32,25 @@ public class AddressRequestValidatorTests
     [Fact]
     public void Validate_EmptyRequiredFields_FailsForEach()
     {
-        var result = _validator.Validate(new AddressRequest("", "0901234567", "", "", "", "", false));
+        var result = _validator.Validate(new AddressRequest("", "0901234567", "", "", "", false));
 
         result.Errors.Select(e => e.PropertyName)
-            .Should().Contain(["ReceiverName", "Province", "District", "Ward", "Street"]);
+            .Should().Contain(["ReceiverName", "ProvinceCode", "WardCode", "AddressLine"]);
     }
 
     [Fact]
     public void Validate_TooLongFields_Fail()
     {
-        var result = _validator.Validate(Valid() with { ReceiverName = new string('a', 101), Street = new string('b', 201) });
+        var result = _validator.Validate(Valid() with { ReceiverName = new string('a', 101), AddressLine = new string('b', 201) });
 
-        result.Errors.Select(e => e.PropertyName).Should().Contain(["ReceiverName", "Street"]);
+        result.Errors.Select(e => e.PropertyName).Should().Contain(["ReceiverName", "AddressLine"]);
+    }
+
+    [Fact]
+    public void Validate_TooLongLocationCodes_Fail()
+    {
+        var result = _validator.Validate(Valid() with { ProvinceCode = new string('1', 11), WardCode = new string('2', 11) });
+
+        result.Errors.Select(e => e.PropertyName).Should().Contain(["ProvinceCode", "WardCode"]);
     }
 }

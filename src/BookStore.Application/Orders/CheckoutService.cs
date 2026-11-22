@@ -45,7 +45,7 @@ public class CheckoutService(
         // Địa chỉ của người khác hoặc không tồn tại đều là 404; thông tin được sao chép (snapshot) vào đơn.
         var address = await db.Addresses.AsNoTracking()
                           .Where(a => a.Id == request.AddressId && a.UserId == userId)
-                          .Select(a => new ShippingAddressSnapshot(a.ReceiverName, a.Phone, a.Province, a.District, a.Ward, a.Street))
+                          .Select(a => new ShippingAddressSnapshot(a.ReceiverName, a.Phone, a.Province!.Name, a.Ward!.Name, a.AddressLine))
                           .SingleOrDefaultAsync(cancellationToken)
                       ?? throw new NotFoundException("Không tìm thấy địa chỉ giao hàng.");
 
@@ -254,7 +254,7 @@ public class CheckoutService(
                 ["ShippingFee"] = FormatMoney(order.ShippingFee),
                 ["Total"] = FormatMoney(order.Total),
                 ["Receiver"] = $"{order.ReceiverName} - {order.ReceiverPhone}",
-                ["ShippingAddress"] = $"{order.Street}, {order.Ward}, {order.District}, {order.Province}",
+                ["ShippingAddress"] = $"{order.AddressLine}, {order.Ward}, {order.Province}",
             });
     }
 

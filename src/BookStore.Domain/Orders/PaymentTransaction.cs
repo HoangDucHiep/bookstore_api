@@ -33,6 +33,12 @@ public class PaymentTransaction
 
     public DateTime CreatedAt { get; private set; }
 
+    /// <summary>
+    /// Attempt đã có kết quả từ IPN. Expired KHÔNG tính: job dọn dẹp chỉ đánh dấu attempt treo, chưa từng nhận kết quả,
+    /// nên IPN thành công đến muộn vẫn phải được ghi nhận (ADR 0001) thay vì bị coi là đã xác nhận.
+    /// </summary>
+    public bool IsProcessed => Status is PaymentTransactionStatus.Succeeded or PaymentTransactionStatus.Failed;
+
     public static PaymentTransaction CreateVnPayAttempt(Guid orderId, string txnRef, decimal amount, DateTime now)
     {
         if (orderId == Guid.Empty)
@@ -58,7 +64,7 @@ public class PaymentTransaction
     public const int ResponseCodeMaxLength = 10;
     public const int BankCodeMaxLength = 20;
 
-    /// <summary>IPN báo thanh toán thành công (vnp_ResponseCode = 00 và vnp_TransactionStatus = 00). Chỉ attempt còn Pending mới chuyển được.</summary>
+    /// <summary>IPN báo thanh toán thành công (vnp_ResponseCode = 00 và vnp_TransactionStatus = 00). Chỉ attempt chưa có kết quả (Pending hoặc Expired) mới chuyển được.</summary>
     public void MarkSucceeded(string? providerTransactionNo, string responseCode, string? bankCode, DateTime? payDateUtc, string rawData) =>
         Complete(PaymentTransactionStatus.Succeeded, providerTransactionNo, responseCode, bankCode, payDateUtc, rawData);
 
@@ -69,14 +75,14 @@ public class PaymentTransaction
     /// <summary>Lưu dữ liệu thô của một callback bị từ chối (vd sai số tiền) mà không đổi kết quả; attempt đã chốt thì giữ nguyên dữ liệu cũ.</summary>
     public void RecordRawData(string rawData)
     {
-        if (Status == PaymentTransactionStatus.Pending)
+        if (!IsProcessed)
             RawData = rawData;
     }
 
     private void Complete(
         PaymentTransactionStatus result, string? providerTransactionNo, string responseCode, string? bankCode, DateTime? payDateUtc, string rawData)
     {
-        if (Status != PaymentTransactionStatus.Pending)
+        if (IsProcessed)
             throw new DomainException($"Giao dịch đã được xử lý (trạng thái {Status}).");
         if (string.IsNullOrWhiteSpace(responseCode))
             throw new DomainException("Thiếu mã phản hồi của cổng thanh toán.");

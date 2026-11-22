@@ -1,81 +1,85 @@
 services:
-  db:
-    image: postgres:16
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: bookstore
-    ports:
-      - "5433:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d bookstore"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+    db:
+        image: postgres:16
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+            POSTGRES_DB: bookstore
+        ports:
+            - "5433:5432"
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres -d bookstore"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
 
-  mailpit:
-    image: axllent/mailpit
-    ports:
-      - "1025:1025"
-      - "8025:8025"
+    mailpit:
+        image: axllent/mailpit
+        ports:
+            - "1025:1025"
+            - "8025:8025"
 
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      secrets:
-        - sixlabors
-    depends_on:
-      db:
-        condition: service_healthy
-      mailpit:
-        condition: service_started
-    ports:
-      - "8080:8080"
-    environment:
-      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
-      PORT: 8080
-      ConnectionStrings__Default: ${ConnectionStrings__Default:-Host=db;Port=5432;Database=bookstore;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}}
-      Jwt__Issuer: ${Jwt__Issuer:-BookStore.Api}
-      Jwt__Audience: ${Jwt__Audience:-BookStore.Client}
-      Jwt__Secret: ${Jwt__Secret:-dev-only-jwt-secret-change-in-production-32chars}
-      Jwt__AccessTokenMinutes: ${Jwt__AccessTokenMinutes:-15}
-      Jwt__RefreshTokenDays: ${Jwt__RefreshTokenDays:-7}
-      Database__AutoMigrate: ${Database__AutoMigrate:-true}
-      Admin__Email: ${Admin__Email:-admin@bookstore.local}
-      Admin__Password: ${Admin__Password:-Admin1234}
-      DemoSeed__Enabled: ${DemoSeed__Enabled:-true}
-      DemoSeed__CustomerEmail: ${DemoSeed__CustomerEmail:-customer@bookstore.local}
-      DemoSeed__CustomerPassword: ${DemoSeed__CustomerPassword:-Customer1234}
-      Email__Provider: ${Email__Provider:-Smtp}
-      Email__From: ${Email__From:-noreply@bookstore.local}
-      Smtp__Host: ${Smtp__Host:-mailpit}
-      Smtp__Port: ${Smtp__Port:-1025}
-      Storage__Provider: ${Storage__Provider:-Local}
-      Storage__Local__Path: ${Storage__Local__Path:-/app/uploads}
-      Order__PendingExpiryMinutes: ${Order__PendingExpiryMinutes:-15}
-      Shipping__Fee: ${Shipping__Fee:-30000}
-      Shipping__FreeThreshold: ${Shipping__FreeThreshold:-300000}
-      VnPay__TmnCode: ${VnPay__TmnCode:-}
-      VnPay__HashSecret: ${VnPay__HashSecret:-}
-      VnPay__BaseUrl: ${VnPay__BaseUrl:-}
-      VnPay__ReturnUrl: ${VnPay__ReturnUrl:-}
-      VnPay__IpnUrl: ${VnPay__IpnUrl:-}
-    volumes:
-      - uploads:/app/uploads
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      start_period: 15s
-      retries: 5
+    api:
+        build:
+            context: .
+            dockerfile: Dockerfile
+            secrets:
+                - sixlabors
+        depends_on:
+            db:
+                condition: service_healthy
+            mailpit:
+                condition: service_started
+        ports:
+            - "8080:8080"
+        environment:
+            ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+            PORT: 8080
+            ConnectionStrings__Default: ${ConnectionStrings__Default:-Host=db;Port=5432;Database=bookstore;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}}
+            Jwt__Issuer: ${Jwt__Issuer:-BookStore.Api}
+            Jwt__Audience: ${Jwt__Audience:-BookStore.Client}
+            Jwt__Secret: ${Jwt__Secret:-dev-only-jwt-secret-change-in-production-32chars}
+            Jwt__AccessTokenMinutes: ${Jwt__AccessTokenMinutes:-15}
+            Jwt__RefreshTokenDays: ${Jwt__RefreshTokenDays:-7}
+            Database__AutoMigrate: ${Database__AutoMigrate:-true}
+            Admin__Email: ${Admin__Email:-admin@bookstore.local}
+            Admin__Password: ${Admin__Password:-Admin1234}
+            DemoSeed__Enabled: ${DemoSeed__Enabled:-true}
+            DemoSeed__CustomerEmail: ${DemoSeed__CustomerEmail:-customer@bookstore.local}
+            DemoSeed__CustomerPassword: ${DemoSeed__CustomerPassword:-Customer1234}
+            Email__Provider: ${Email__Provider:-Smtp}
+            Email__From: ${Email__From:-noreply@bookstore.local}
+            Smtp__Host: ${Smtp__Host:-mailpit}
+            Smtp__Port: ${Smtp__Port:-1025}
+            Storage__Provider: ${Storage__Provider:-Local}
+            Storage__Local__Path: ${Storage__Local__Path:-/app/uploads}
+            Order__PendingExpiryMinutes: ${Order__PendingExpiryMinutes:-15}
+            Shipping__Fee: ${Shipping__Fee:-30000}
+            Shipping__FreeThreshold: ${Shipping__FreeThreshold:-300000}
+            VnPay__TmnCode: ${VnPay__TmnCode:-}
+            VnPay__HashSecret: ${VnPay__HashSecret:-}
+            VnPay__BaseUrl: ${VnPay__BaseUrl:-}
+            VnPay__ReturnUrl: ${VnPay__ReturnUrl:-}
+            VnPay__IpnUrl: ${VnPay__IpnUrl:-}
+        volumes:
+            - uploads:/app/uploads
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "curl -fsS http://localhost:8080/health || exit 1",
+                ]
+            interval: 10s
+            timeout: 5s
+            start_period: 15s
+            retries: 5
 
 secrets:
-  sixlabors:
-    environment: SixLaborsLicenseKey
+    sixlabors:
+        environment: SixLaborsLicenseKey
 
 volumes:
-  pgdata:
-  uploads:
+    pgdata:
+    uploads:

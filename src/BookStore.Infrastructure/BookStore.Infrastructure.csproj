@@ -4,6 +4,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Email\Templates\*.html" />
+    <EmbeddedResource Include="Persistence/Seed/Data/vn-administrative-units.json" LogicalName="vn-administrative-units.json" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AWSSDK.S3" Version="4.1.2.1" />

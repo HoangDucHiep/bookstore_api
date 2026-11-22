@@ -31,6 +31,16 @@ public class EmailOutboxTests
         email.SentAt.Should().Be(Now.AddSeconds(3));
     }
 
+    [Fact]
+    public void MarkSent_ClearsBodyBecauseItHoldsTokens()
+    {
+        var email = NewEmail();
+
+        email.MarkSent(Now.AddSeconds(3));
+
+        email.Body.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(1, 2)]
     [InlineData(2, 4)]
