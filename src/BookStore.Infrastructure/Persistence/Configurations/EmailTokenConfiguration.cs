@@ -19,5 +19,7 @@ public class EmailTokenConfiguration : IEntityTypeConfiguration<EmailToken>
         builder.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(t => t.TokenHash).IsUnique();
         builder.HasIndex(t => t.UserId);
+        // Job dọn dữ liệu lọc theo ExpiresAt.
+        builder.HasIndex(t => t.ExpiresAt);
     }
 }

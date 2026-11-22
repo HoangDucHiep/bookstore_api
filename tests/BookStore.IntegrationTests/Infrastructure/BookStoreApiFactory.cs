@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using BookStore.Infrastructure.BackgroundServices;
 using BookStore.Infrastructure.Persistence.Seed;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -27,6 +28,11 @@ public class BookStoreApiFactory(string connectionString, string environment = "
             // (seeder sẽ lỗi vì chưa có bảng) nên bỏ seeder đơn vị hành chính khỏi host.
             foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
                                                   && d.ImplementationType == typeof(AdministrativeUnitSeedHostedService)).ToList())
+                services.Remove(d);
+
+            // Job dọn dữ liệu chỉ chạy khi test gọi tay, để dữ liệu và đồng hồ giả của test không bị nó đổi giữa chừng.
+            foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
+                                                  && d.ImplementationType == typeof(DataCleanupWorker)).ToList())
                 services.Remove(d);
         });
     }
