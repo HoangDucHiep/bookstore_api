@@ -12,6 +12,8 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace BookStore.IntegrationTests.Catalog;
 
@@ -279,6 +281,8 @@ public class BookSearchTests(PostgresFixture postgres) : CatalogApiTestBase(post
         using var instrumentedFactory = new BookStoreApiFactory(Db.Database.GetConnectionString()!)
             .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             {
+                // Interceptor đếm mọi câu SQL của app, nên tắt các worker nền để chỉ đếm câu của request.
+                services.RemoveAll<IHostedService>();
                 var descriptor = services.Single(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
                 services.Remove(descriptor);
                 services.AddDbContext<AppDbContext>(options =>
