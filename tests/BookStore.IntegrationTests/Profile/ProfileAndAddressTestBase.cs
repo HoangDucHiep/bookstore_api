@@ -10,7 +10,7 @@ public abstract class ProfileAndAddressTestBase(PostgresFixture postgres) : Auth
     protected const string Addresses = "/api/v1/me/addresses";
 
     protected static AddressRequest NewAddress(string street = "1 Xuân Thủy", bool isDefault = false) =>
-        new("Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", street, isDefault);
+        new("Nguyễn An", "0901234567", TestLocations.HanoiCode, TestLocations.CauGiayWardCode, street, isDefault);
 
     protected Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, string accessToken, object? body = null)
     {

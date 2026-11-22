@@ -60,7 +60,7 @@ public class AdminOrderService(IAppDbContext db) : IAdminOrderService
                 o.Total,
                 o.CouponCode,
                 new AdminOrderCustomerResponse(u.Id, u.Email, u.FullName, u.Phone),
-                new OrderAddressResponse(o.ReceiverName, o.ReceiverPhone, o.Province, o.District, o.Ward, o.Street),
+                new OrderAddressResponse(o.ReceiverName, o.ReceiverPhone, o.Province, o.Ward, o.AddressLine),
                 o.Note,
                 o.ExpiresAt,
                 o.PaidAt,

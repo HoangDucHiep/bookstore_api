@@ -9,7 +9,7 @@ public class OrderExpiryTests
     private static readonly DateTime Now = new(2026, 11, 28, 3, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime ExpiresAt = Now.AddMinutes(15);
     private static readonly ShippingAddressSnapshot Address =
-        new("Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy");
+        new("Nguyễn An", "0901234567", "Hà Nội", "Dịch Vọng", "1 Xuân Thủy");
 
     private static Order PendingVnPay() =>
         Order.PlaceVnPay(Guid.NewGuid(), [new OrderLine(Guid.NewGuid(), "Dế Mèn", 100_000m, 1)], 0m, 0m, null, null, Address, null, Now, ExpiresAt);

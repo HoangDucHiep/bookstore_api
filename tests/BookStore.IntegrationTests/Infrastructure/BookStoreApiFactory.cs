@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using BookStore.Infrastructure.Persistence.Seed;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace BookStore.IntegrationTests.Infrastructure;
 
@@ -18,6 +20,14 @@ public class BookStoreApiFactory(string connectionString, string environment = "
         builder.UseSetting("RateLimiting:GlobalPermitLimit", "10000");
         // Test-only controller để ép API ném từng loại exception.
         builder.ConfigureServices(services =>
-            services.AddControllers().AddApplicationPart(typeof(BookStoreApiFactory).Assembly));
+        {
+            services.AddControllers().AddApplicationPart(typeof(BookStoreApiFactory).Assembly);
+
+            // Database test lấy từ template đã seed sẵn, và nhiều test chạy app trên database chưa migrate
+            // (seeder sẽ lỗi vì chưa có bảng) nên bỏ seeder đơn vị hành chính khỏi host.
+            foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService)
+                                                  && d.ImplementationType == typeof(AdministrativeUnitSeedHostedService)).ToList())
+                services.Remove(d);
+        });
     }
 }

@@ -29,9 +29,8 @@ public class Order
     public string ReceiverName { get; private set; } = "";
     public string ReceiverPhone { get; private set; } = "";
     public string Province { get; private set; } = "";
-    public string District { get; private set; } = "";
     public string Ward { get; private set; } = "";
-    public string Street { get; private set; } = "";
+    public string AddressLine { get; private set; } = "";
     public string? Note { get; private set; }
     public DateTime? ExpiresAt { get; private set; }
     public DateTime? PaidAt { get; private set; }
@@ -113,9 +112,8 @@ public class Order
             ReceiverName = address.ReceiverName,
             ReceiverPhone = address.Phone,
             Province = address.Province,
-            District = address.District,
             Ward = address.Ward,
-            Street = address.Street,
+            AddressLine = address.AddressLine,
             Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
             CreatedAt = now,
             UpdatedAt = now,

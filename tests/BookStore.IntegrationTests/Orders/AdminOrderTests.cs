@@ -203,7 +203,7 @@ public class AdminOrderTests(PostgresFixture postgres) : CheckoutTestBase(postgr
         detail.Customer.Id.Should().NotBeEmpty();
 
         detail.ShippingAddress.Should().Be(new OrderAddressResponse(
-            "Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy"));
+            "Nguyễn An", "0901234567", TestLocations.HanoiName, TestLocations.CauGiayWardName, "1 Xuân Thủy"));
 
         detail.Items.Should().ContainSingle().Which.Should().Be(new OrderItemResponse(
             book.Id, "Sách Gốc", 90_000, 2, 180_000));
