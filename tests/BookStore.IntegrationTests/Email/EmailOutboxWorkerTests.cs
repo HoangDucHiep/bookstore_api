@@ -30,7 +30,10 @@ public class EmailOutboxWorkerTests
             NullLogger<EmailOutboxWorker>.Instance);
 
         await worker.StartAsync(CancellationToken.None);
-        await Task.Delay(500);
+        // Đợi theo điều kiện (tối đa 10s) thay vì ngủ cố định, để không flaky trên máy CI chậm.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (Volatile.Read(ref processor.Calls) < 2 && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
         await worker.StopAsync(CancellationToken.None);
 
         processor.Calls.Should().BeGreaterThan(1, "một lượt lỗi không được làm job dừng");
