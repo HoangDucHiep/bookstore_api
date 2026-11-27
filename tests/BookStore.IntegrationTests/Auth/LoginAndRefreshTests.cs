@@ -225,7 +225,7 @@ public class LoginAndRefreshTests(PostgresFixture postgres) : AuthApiTestBase(po
         await using var staleDb = new AppDbContext(
             new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(Db.Database.GetConnectionString()).Options);
         await staleDb.RefreshTokens.ToListAsync();
-        var service = new SessionService(staleDb, new IdentityPasswordHasher(), null!, Clock,
+        var service = new SessionService(staleDb, new IdentityPasswordHasher(), null!, new RefreshTokenRevoker(staleDb), Clock,
             Options.Create(new JwtOptions()));
         var refreshed = await ReadAuthAsync(await RefreshAsync(login.RefreshToken));
 
