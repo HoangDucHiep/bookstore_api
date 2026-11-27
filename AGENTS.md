@@ -16,7 +16,7 @@ Chủ repo là sinh viên làm portfolio cho vị trí intern backend, có deadl
 
 ## 1. Tech stack (cố định)
 
-## .NET 10, ASP.NET Core Web API (Controllers), EF Core 10 + Npgsql (PostgreSQL), FluentValidation, Serilog, JWT + refresh token, MailKit (SMTP dev) + Resend HTTP API (prod), Cloudinary + Local storage, SixLabors.ImageSharp, Swashbuckle, xUnit + NSubstitute + FluentAssertions + Testcontainers.
+## .NET 10, ASP.NET Core Web API (Controllers), EF Core 10 + Npgsql (PostgreSQL), FluentValidation, Serilog, JWT + refresh token, MailKit (SMTP dev) + Resend HTTP API (prod), Cloudflare R2 + Local storage, SixLabors.ImageSharp, Swashbuckle, xUnit + NSubstitute + FluentAssertions + Testcontainers.
 
 ## 2. Cấu trúc solution
 
@@ -139,7 +139,7 @@ Chạy `dotnet build` và `dotnet test` **sau mỗi thay đổi đáng kể** v�
 - Kiểm tra **chữ ký nhị phân đầu file (magic bytes)** của JPEG, PNG, WebP thay vì tin phần mở rộng hoặc Content-Type, giới hạn 5 MB, chỉ jpg/png/webp.
 - Đặt lại tên file bằng GUID, không dùng tên người dùng gửi.
 - Decode bằng ImageSharp (nếu decode lỗi thì từ chối), resize cạnh dài tối đa 1200px, tạo thumbnail 300px, lưu webp.
-- Mọi thao tác qua `IFileStorage`; không gọi Cloudinary/disk trực tiếp từ service nghiệp vụ.
+- Mọi thao tác qua `IFileStorage`; không gọi R2/disk trực tiếp từ service nghiệp vụ.
 - Xóa record ảnh thì xóa cả file trên storage (best-effort, log lỗi nếu thất bại).
 
 ### 5.6 Email (Outbox)
@@ -227,7 +227,7 @@ Làm theo **milestone nhỏ**, theo kế hoạch 5 ngày trong `PRD.md` mục 9.
 
 - Yêu cầu trong PRD mơ hồ hoặc mâu thuẫn.
 - Cần quyết định ảnh hưởng nhiều module (đổi schema lớn, đổi cách xử lý lỗi).
-- Cần tài khoản/khóa bên thứ ba (VNPay, Resend, Cloudinary, Neon) mà chưa có trong cấu hình.
+- Cần tài khoản/khóa bên thứ ba (VNPay, Resend, Cloudflare R2, Neon) mà chưa có trong cấu hình.
 - Test thất bại mà bạn không chắc nguyên nhân sau 2 lần thử sửa.
 - Sắp trễ lịch so với kế hoạch: báo rõ phần nào đề xuất cắt.
 
@@ -239,7 +239,7 @@ Làm theo **milestone nhỏ**, theo kế hoạch 5 ngày trong `PRD.md` mục 9.
 - `docker-compose.yml`: `api`, `db` (postgres), `mailpit`. Chạy được bằng `docker compose up`.
 - GitHub Actions: restore → build → test (Testcontainers cần Docker, runner `ubuntu-latest` đã có) trên mỗi push/PR.
 - Tự động chạy migration khi khởi động ở môi trường demo (hoặc bước migrate riêng, ghi rõ trong README).
-- Production: `Email__Provider=Resend`, `Storage__Provider=Cloudinary` (free tier thường chặn SMTP và xóa file local).
+- Production: `Email__Provider=Resend`, `Storage__Provider=R2` (free tier thường chặn SMTP và xóa file local).
 - `README.md` phải có: giới thiệu, tính năng, tech stack, kiến trúc, **ERD (mermaid)**, **sơ đồ luồng thanh toán VNPay (mermaid sequence)**, hướng dẫn chạy local và Docker, bảng biến môi trường, tài khoản demo, link live Swagger, cách chạy test, hạn chế đã biết và hướng phát triển.
 
 ---
