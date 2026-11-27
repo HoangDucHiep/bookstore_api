@@ -1,4 +1,5 @@
 using BookStore.Application.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -7,7 +8,10 @@ namespace BookStore.Api.Features.Auth;
 [ApiController]
 [Route("api/v1/auth")]
 [EnableRateLimiting(RateLimitPolicies.Auth)]
-public class AuthController(IAuthService authService, ISessionService sessionService) : ControllerBase
+public class AuthController(
+    IAuthService authService,
+    ISessionService sessionService,
+    IPasswordService passwordService) : ControllerBase
 {
     /// <summary>Đăng ký tài khoản mới và gửi email xác nhận.</summary>
     [HttpPost("register")]
@@ -63,6 +67,40 @@ public class AuthController(IAuthService authService, ISessionService sessionSer
     public async Task<IActionResult> LogoutAsync(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
         await sessionService.LogoutAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Yêu cầu đặt lại mật khẩu; luôn trả cùng một thông điệp dù email có tồn tại hay không.</summary>
+    [HttpPost("forgot-password")]
+    [ProducesResponseType<MessageResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ForgotPasswordAsync(
+        ForgotPasswordRequest request, CancellationToken cancellationToken) =>
+        Ok(await passwordService.ForgotPasswordAsync(request, cancellationToken));
+
+    /// <summary>Đặt lại mật khẩu bằng token từ email (dùng một lần, hết hạn sau 30 phút).</summary>
+    [HttpPost("reset-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ResetPasswordAsync(
+        ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await passwordService.ResetPasswordAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Đổi mật khẩu cho người dùng đang đăng nhập.</summary>
+    [Authorize]
+    [HttpPost("change-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ChangePasswordAsync(
+        ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        await passwordService.ChangePasswordAsync(request, cancellationToken);
         return NoContent();
     }
 }

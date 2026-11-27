@@ -15,7 +15,9 @@ public static class DependencyInjection
     {
         services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IRefreshTokenRevoker, RefreshTokenRevoker>();
         services.AddScoped<ISessionService, SessionService>();
+        services.AddScoped<IPasswordService, PasswordService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IAddressService, AddressService>();
         services.AddScoped<ICategoryService, CategoryService>();

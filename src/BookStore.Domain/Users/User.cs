@@ -52,6 +52,13 @@ public class User
         EmailConfirmed = true;
     }
 
+    public void ChangePassword(string newPasswordHash)
+    {
+        if (!IsActive)
+            throw new DomainException("Tài khoản đã bị khóa, không thể đổi mật khẩu.");
+        PasswordHash = newPasswordHash;
+    }
+
     /// <summary>Cập nhật hồ sơ; email và role không đổi được ở đây. Phone rỗng nghĩa là xóa số điện thoại.</summary>
     public void UpdateProfile(string fullName, string? phone)
     {
