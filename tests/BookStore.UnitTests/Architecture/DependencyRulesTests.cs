@@ -25,7 +25,8 @@ public class DependencyRulesTests
 
         var referenced = XDocument.Load(csproj)
             .Descendants("ProjectReference")
-            .Select(e => Path.GetFileNameWithoutExtension((string)e.Attribute("Include")!));
+            // Include dùng dấu '\' kiểu Windows; trên Linux (CI) phải đổi sang '/' thì Path mới tách đúng tên file.
+            .Select(e => Path.GetFileNameWithoutExtension(((string)e.Attribute("Include")!).Replace('\\', '/')));
 
         referenced.Should().BeEquivalentTo(allowed);
     }
