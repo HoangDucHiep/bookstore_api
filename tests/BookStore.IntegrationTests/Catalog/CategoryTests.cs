@@ -128,6 +128,41 @@ public class CategoryTests(PostgresFixture postgres) : CatalogApiTestBase(postgr
         updated.UpdatedAt.Should().BeAfter(updated.CreatedAt);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public async Task Update_BlankSlug_KeepsExistingSlug(string? blankSlug)
+    {
+        var admin = await LoginAsAdminAsync();
+        var created = (await (await SendAsync(HttpMethod.Post, AdminUrl, admin, new CategoryRequest("Tiểu thuyết", "tieu-thuyet")))
+            .Content.ReadFromJsonAsync<CategoryResponse>())!;
+
+        var response = await SendAsync(HttpMethod.Put, $"{AdminUrl}/{created.Id}", admin,
+            new CategoryRequest("Tiểu thuyết hiện đại", blankSlug));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updated = (await response.Content.ReadFromJsonAsync<CategoryResponse>())!;
+        updated.Name.Should().Be("Tiểu thuyết hiện đại");
+        updated.Slug.Should().Be("tieu-thuyet");
+    }
+
+    [Fact]
+    public async Task Update_ExplicitSlug_ChangesSlugAndCollisionReturns409()
+    {
+        var admin = await LoginAsAdminAsync();
+        var first = (await (await SendAsync(HttpMethod.Post, AdminUrl, admin, new CategoryRequest("Thiếu nhi", "thieu-nhi")))
+            .Content.ReadFromJsonAsync<CategoryResponse>())!;
+        await SendAsync(HttpMethod.Post, AdminUrl, admin, new CategoryRequest("Kinh tế", "kinh-te"));
+
+        var response = await SendAsync(HttpMethod.Put, $"{AdminUrl}/{first.Id}", admin,
+            new CategoryRequest("Thiếu nhi", " Truyen-Tre "));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<CategoryResponse>())!.Slug.Should().Be("truyen-tre");
+
+        (await SendAsync(HttpMethod.Put, $"{AdminUrl}/{first.Id}", admin, new CategoryRequest("Thiếu nhi", "kinh-te")))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
     [Fact]
     public async Task Delete_CategoryWithChildren_Returns409_LeafCategory_Returns204()
     {
