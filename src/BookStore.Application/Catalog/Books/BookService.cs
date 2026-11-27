@@ -1,0 +1,154 @@
+using System.Linq.Expressions;
+using BookStore.Application.Common.Exceptions;
+using BookStore.Application.Common.Interfaces;
+using BookStore.Application.Common.Models;
+using BookStore.Domain.Catalog;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookStore.Application.Catalog.Books;
+
+/// <summary>
+/// Deleted Book bị lọc bằng global query filter nên mọi truy vấn ở đây (cả admin lẫn public) coi sách đã xóa là không tồn tại.
+/// </summary>
+public class BookService(IAppDbContext db, IClock clock) : IBookService
+{
+    public Task<PagedResult<BookListItemResponse>> ListAsync(CatalogListQuery query, CancellationToken cancellationToken)
+    {
+        var books = db.Books.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim().ToLowerInvariant();
+            books = books.Where(b => b.Title.ToLower().Contains(term) || b.Slug.Contains(term));
+        }
+
+        return books
+            .OrderByDescending(b => b.CreatedAt).ThenBy(b => b.Id)
+            .Select(b => new BookListItemResponse(
+                b.Id, b.Title, b.Slug, b.Isbn, b.Price, b.DiscountPrice, b.DiscountPrice ?? b.Price,
+                b.Stock, b.IsDiscontinued,
+                db.Categories.Where(c => c.Id == b.CategoryId).Select(c => c.Name).First(),
+                db.Publishers.Where(p => p.Id == b.PublisherId).Select(p => p.Name).First(),
+                b.CreatedAt, b.UpdatedAt))
+            .ToPagedResultAsync(query, cancellationToken);
+    }
+
+    public async Task<BookDetailResponse> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        await QueryDetails(b => b.Id == id, cancellationToken)
+        ?? throw new NotFoundException("Không tìm thấy sách.");
+
+    public async Task<BookDetailResponse> GetBySlugAsync(string slug, CancellationToken cancellationToken)
+    {
+        var normalized = slug.Trim().ToLowerInvariant();
+        return await QueryDetails(b => b.Slug == normalized, cancellationToken)
+               ?? throw new NotFoundException("Không tìm thấy sách.");
+    }
+
+    public async Task<BookDetailResponse> CreateAsync(BookRequest request, CancellationToken cancellationToken)
+    {
+        var (title, slug, isbn) = NormalizeInputs(request, currentSlug: null);
+        await EnsureReferencesExistAsync(request, cancellationToken);
+        await EnsureUniqueAsync(excludeId: null, slug, isbn, cancellationToken);
+
+        var book = Book.Create(title, slug, isbn, request.Description, request.Price, request.DiscountPrice,
+            request.Stock, request.PublishedYear, request.Pages, request.CategoryId, request.PublisherId,
+            request.IsDiscontinued, request.AuthorIds, clock.UtcNow);
+        db.Books.Add(book);
+        await SaveWithConflictHandlingAsync(cancellationToken);
+        return await GetAsync(book.Id, cancellationToken);
+    }
+
+    public async Task<BookDetailResponse> UpdateAsync(Guid id, BookRequest request, CancellationToken cancellationToken)
+    {
+        var book = await db.Books.Include(b => b.BookAuthors).SingleOrDefaultAsync(b => b.Id == id, cancellationToken)
+                   ?? throw new NotFoundException("Không tìm thấy sách.");
+
+        var (title, slug, isbn) = NormalizeInputs(request, book.Slug);
+        await EnsureReferencesExistAsync(request, cancellationToken);
+        await EnsureUniqueAsync(id, slug, isbn, cancellationToken);
+
+        book.Update(title, slug, isbn, request.Description, request.Price, request.DiscountPrice,
+            request.Stock, request.PublishedYear, request.Pages, request.CategoryId, request.PublisherId,
+            request.IsDiscontinued, request.AuthorIds, clock.UtcNow);
+        await SaveWithConflictHandlingAsync(cancellationToken);
+        return await GetAsync(id, cancellationToken);
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var book = await db.Books.SingleOrDefaultAsync(b => b.Id == id, cancellationToken)
+                   ?? throw new NotFoundException("Không tìm thấy sách.");
+
+        book.Delete(clock.UtcNow);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private Task<BookDetailResponse?> QueryDetails(Expression<Func<Book, bool>> predicate, CancellationToken cancellationToken) =>
+        db.Books.AsNoTracking()
+            .Where(predicate)
+            .Select(b => new BookDetailResponse(
+                b.Id, b.Title, b.Slug, b.Isbn, b.Description, b.Price, b.DiscountPrice, b.DiscountPrice ?? b.Price,
+                b.Stock, b.PublishedYear, b.Pages, b.IsDiscontinued, b.AverageRating, b.ReviewCount, b.SoldCount,
+                db.Categories.Where(c => c.Id == b.CategoryId)
+                    .Select(c => new BookCategoryResponse(c.Id, c.Name, c.Slug)).First(),
+                db.Publishers.Where(p => p.Id == b.PublisherId)
+                    .Select(p => new BookPublisherResponse(p.Id, p.Name)).First(),
+                db.Authors.Where(a => b.BookAuthors.Any(ba => ba.AuthorId == a.Id))
+                    .OrderBy(a => a.Name).ThenBy(a => a.Id)
+                    .Select(a => new BookAuthorResponse(a.Id, a.Name)).ToList(),
+                b.CreatedAt, b.UpdatedAt))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    // currentSlug != null nghĩa là đang cập nhật: slug trống thì giữ slug cũ để không vỡ URL công khai khi đổi tiêu đề.
+    private static (string Title, string Slug, string? Isbn) NormalizeInputs(BookRequest request, string? currentSlug)
+    {
+        var title = request.Title.Trim();
+        var slug = !string.IsNullOrWhiteSpace(request.Slug)
+            ? request.Slug.Trim().ToLowerInvariant()
+            : currentSlug ?? SlugGenerator.FromName(title);
+        // Bỏ gạch ngang/khoảng trắng để cùng một ISBN luôn có cùng một dạng lưu trữ.
+        var isbn = string.IsNullOrWhiteSpace(request.Isbn)
+            ? null
+            : request.Isbn.Replace("-", "").Replace(" ", "").ToUpperInvariant();
+        return (title, slug, isbn);
+    }
+
+    private async Task EnsureReferencesExistAsync(BookRequest request, CancellationToken cancellationToken)
+    {
+        if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId, cancellationToken))
+            throw new NotFoundException("Không tìm thấy danh mục.");
+        if (!await db.Publishers.AnyAsync(p => p.Id == request.PublisherId, cancellationToken))
+            throw new NotFoundException("Không tìm thấy nhà xuất bản.");
+
+        var authorIds = request.AuthorIds.Distinct().ToList();
+        var found = await db.Authors.CountAsync(a => authorIds.Contains(a.Id), cancellationToken);
+        if (found != authorIds.Count)
+            throw new NotFoundException("Không tìm thấy một hoặc nhiều tác giả.");
+    }
+
+    private async Task EnsureUniqueAsync(Guid? excludeId, string slug, string? isbn, CancellationToken cancellationToken)
+    {
+        // Slug giữ chỗ cả với sách đã xóa (IgnoreQueryFilters) vì unique index trong DB áp dụng cho mọi dòng.
+        if (await db.Books.IgnoreQueryFilters().AnyAsync(b => b.Id != excludeId && b.Slug == slug, cancellationToken))
+            throw new ConflictException("Slug sách đã tồn tại.");
+
+        if (isbn is not null && await db.Books.AnyAsync(b => b.Id != excludeId && b.Isbn == isbn, cancellationToken))
+            throw new ConflictException("ISBN đã tồn tại.");
+    }
+
+    private async Task SaveWithConflictHandlingAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (CatalogDbErrors.IsUniqueViolation(ex))
+        {
+            throw new ConflictException("Slug hoặc ISBN của sách đã tồn tại.");
+        }
+        catch (DbUpdateException ex) when (CatalogDbErrors.IsForeignKeyViolation(ex))
+        {
+            // Tác giả/NXB/danh mục bị xóa giữa lúc kiểm tra và lúc lưu.
+            throw new ConflictException("Tác giả, nhà xuất bản hoặc danh mục vừa bị thay đổi, vui lòng thử lại.");
+        }
+    }
+}
