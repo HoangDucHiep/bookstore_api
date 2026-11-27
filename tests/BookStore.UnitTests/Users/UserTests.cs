@@ -1,3 +1,4 @@
+using BookStore.Domain.Common;
 using BookStore.Domain.Users;
 using FluentAssertions;
 
@@ -35,4 +36,38 @@ public class UserTests
     [Fact]
     public void CanSignIn_UnconfirmedUser_False() =>
         User.Register("an@example.com", "hash", "An", DateTime.UtcNow).CanSignIn.Should().BeFalse();
+
+    [Fact]
+    public void UpdateProfile_ChangesNameAndPhoneButNotEmailOrRole()
+    {
+        var user = User.Register("an@example.com", "hash", "An", DateTime.UtcNow);
+
+        user.UpdateProfile("  Nguyễn An ", " 0901234567 ");
+
+        user.FullName.Should().Be("Nguyễn An");
+        user.Phone.Should().Be("0901234567");
+        user.Email.Should().Be("an@example.com");
+        user.Role.Should().Be(UserRole.Customer);
+    }
+
+    [Fact]
+    public void UpdateProfile_BlankPhone_ClearsPhone()
+    {
+        var user = User.Register("an@example.com", "hash", "An", DateTime.UtcNow);
+        user.UpdateProfile("An", "0901234567");
+
+        user.UpdateProfile("An", "  ");
+
+        user.Phone.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateProfile_BlankName_Throws()
+    {
+        var user = User.Register("an@example.com", "hash", "An", DateTime.UtcNow);
+
+        var act = () => user.UpdateProfile(" ", null);
+
+        act.Should().Throw<DomainException>();
+    }
 }
