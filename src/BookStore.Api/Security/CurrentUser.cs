@@ -1,4 +1,5 @@
 using BookStore.Application.Common.Interfaces;
+using BookStore.Domain.Users;
 using BookStore.Infrastructure.Auth;
 using Microsoft.IdentityModel.JsonWebTokens;
 
@@ -14,5 +15,5 @@ public class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
     public Guid? UserId =>
         Guid.TryParse(Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var id) ? id : null;
 
-    public bool IsAdmin => Principal?.IsInRole("Admin") == true;
+    public bool IsAdmin => Principal?.IsInRole(UserRole.Admin.ToString()) == true;
 }

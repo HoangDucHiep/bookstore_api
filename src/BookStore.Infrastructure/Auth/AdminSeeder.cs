@@ -32,7 +32,7 @@ public class AdminSeeder(
         var email = EmailNormalizer.Normalize(config.Email);
         if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
         {
-            logger.LogInformation("Admin {Email} đã tồn tại, bỏ qua seed.", email);
+            logger.LogInformation("Admin đã tồn tại, bỏ qua seed.");
             return;
         }
 
@@ -40,14 +40,14 @@ public class AdminSeeder(
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Đã seed Admin {Email}.", email);
+            logger.LogInformation("Đã seed Admin.");
         }
         catch (DbUpdateException)
         {
             // Hai instance khởi động cùng lúc: unique index chặn bản ghi thứ hai, kết quả vẫn đúng.
             if (!await db.Users.AsNoTracking().AnyAsync(u => u.Email == email, cancellationToken))
                 throw;
-            logger.LogInformation("Admin {Email} vừa được instance khác seed.", email);
+            logger.LogInformation("Admin vừa được instance khác seed.");
         }
     }
 }
