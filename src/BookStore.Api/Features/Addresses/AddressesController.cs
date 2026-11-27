@@ -10,6 +10,9 @@ namespace BookStore.Api.Features.Addresses;
 [Route("api/v1/me/addresses")]
 public class AddressesController(IAddressService addressService) : ControllerBase
 {
+    // Dùng tên route thay vì CreatedAtAction vì MVC bỏ hậu tố Async khỏi tên action.
+    private const string GetRouteName = "GetMyAddress";
+
     /// <summary>Danh sách địa chỉ của tôi, mặc định lên đầu (page, pageSize mặc định 20, tối đa 100).</summary>
     [HttpGet]
     [ProducesResponseType<PagedResult<AddressResponse>>(StatusCodes.Status200OK)]
@@ -27,9 +30,16 @@ public class AddressesController(IAddressService addressService) : ControllerBas
     public async Task<IActionResult> CreateAsync(AddressRequest request, CancellationToken cancellationToken)
     {
         var created = await addressService.CreateAsync(request, cancellationToken);
-        // Chưa có endpoint GET theo id nên Location trỏ về danh sách kèm id để client tra cứu.
-        return Created($"/api/v1/me/addresses/{created.Id}", created);
+        return CreatedAtRoute(GetRouteName, new { id = created.Id }, created);
     }
+
+    /// <summary>Xem một địa chỉ của tôi; địa chỉ của người khác trả 404.</summary>
+    [HttpGet("{id:guid}", Name = GetRouteName)]
+    [ProducesResponseType<AddressResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Ok(await addressService.GetAsync(id, cancellationToken));
 
     /// <summary>Sửa địa chỉ của tôi.</summary>
     [HttpPut("{id:guid}")]
