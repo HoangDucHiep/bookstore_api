@@ -5,6 +5,8 @@ using BookStore.Api.Validation;
 using BookStore.Application;
 using BookStore.Application.Auth;
 using BookStore.Infrastructure;
+using BookStore.Infrastructure.Storage;
+using Microsoft.Extensions.FileProviders;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -42,6 +44,17 @@ else
 {
     app.UseHsts();
     app.UseHttpsRedirection();
+}
+
+// Phục vụ ảnh đã upload (chỉ khi storage là Local); cloud storage có URL riêng nên không cần.
+if (app.Services.GetService<LocalFileStorage>() is { } localStorage)
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(localStorage.RootPath),
+        RequestPath = LocalFileStorage.PublicBasePath,
+        OnPrepareResponse = ctx => ctx.Context.Response.Headers.XContentTypeOptions = "nosniff",
+    });
 }
 
 app.UseRateLimiter();

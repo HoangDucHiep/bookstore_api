@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using BookStore.Application.Catalog.Books.Images;
 using BookStore.Application.Common.Exceptions;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Application.Common.Models;
@@ -95,6 +96,9 @@ public class BookService(IAppDbContext db, IClock clock) : IBookService
                 db.Authors.Where(a => b.BookAuthors.Any(ba => ba.AuthorId == a.Id))
                     .OrderBy(a => a.Name).ThenBy(a => a.Id)
                     .Select(a => new BookAuthorResponse(a.Id, a.Name)).ToList(),
+                db.BookImages.Where(i => i.BookId == b.Id)
+                    .OrderBy(i => i.SortOrder).ThenBy(i => i.CreatedAt).ThenBy(i => i.Id)
+                    .Select(i => new BookImageResponse(i.Id, i.Url, i.ThumbnailUrl, i.IsPrimary, i.SortOrder)).ToList(),
                 b.CreatedAt, b.UpdatedAt))
             .SingleOrDefaultAsync(cancellationToken);
 
