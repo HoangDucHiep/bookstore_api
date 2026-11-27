@@ -7,13 +7,15 @@ namespace BookStore.IntegrationTests.Health;
 [Collection(PostgresCollection.Name)]
 public class HealthEndpointTests(PostgresFixture postgres)
 {
-    [Fact]
-    public async Task GetHealth_DatabaseUp_Returns200()
+    [Theory]
+    [InlineData("/api/v1/health")]
+    [InlineData("/health")]
+    public async Task GetHealth_DatabaseUp_Returns200(string path)
     {
         await using var factory = new BookStoreApiFactory(postgres.ConnectionString);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/v1/health");
+        var response = await client.GetAsync(path);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
