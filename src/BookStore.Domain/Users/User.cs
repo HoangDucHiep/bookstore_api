@@ -50,4 +50,11 @@ public class User
             throw new DomainException("Tài khoản đã bị khóa, không thể xác nhận email.");
         EmailConfirmed = true;
     }
+
+    public void ChangePassword(string newPasswordHash)
+    {
+        if (!IsActive)
+            throw new DomainException("Tài khoản đã bị khóa, không thể đổi mật khẩu.");
+        PasswordHash = newPasswordHash;
+    }
 }
