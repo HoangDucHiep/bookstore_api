@@ -1,4 +1,5 @@
 using BookStore.Application.Common.Interfaces;
+using BookStore.Domain.Catalog;
 using BookStore.Domain.Email;
 using BookStore.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<EmailToken> EmailTokens => Set<EmailToken>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Address> Addresses => Set<Address>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Author> Authors => Set<Author>();
+    public DbSet<Publisher> Publishers => Set<Publisher>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
         Database.BeginTransactionAsync(cancellationToken);
