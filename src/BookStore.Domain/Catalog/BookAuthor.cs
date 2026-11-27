@@ -11,6 +11,7 @@ public class BookAuthor
         AuthorId = authorId;
     }
 
+    public Book Book { get; private set; } = null!;
     public Guid BookId { get; private set; }
     public Guid AuthorId { get; private set; }
 }

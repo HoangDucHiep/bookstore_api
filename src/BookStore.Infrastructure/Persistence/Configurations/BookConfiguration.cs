@@ -22,7 +22,6 @@ public class BookConfiguration : IEntityTypeConfiguration<Book>
         builder.HasIndex(b => b.Slug).IsUnique();
         // ISBN chỉ duy nhất giữa các sách chưa xóa để có thể tạo lại sách sau khi xóa mềm.
         builder.HasIndex(b => b.Isbn).IsUnique().HasFilter("\"Isbn\" IS NOT NULL AND NOT \"IsDeleted\"");
-        builder.HasIndex(b => b.IsDeleted);
         builder.HasIndex(b => b.CategoryId);
         builder.HasIndex(b => b.PublisherId);
         builder.HasIndex(b => b.IsDiscontinued);

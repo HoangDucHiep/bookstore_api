@@ -129,8 +129,6 @@ namespace BookStore.Infrastructure.Migrations
 
                     b.HasIndex("CreatedAt");
 
-                    b.HasIndex("IsDeleted");
-
                     b.HasIndex("IsDiscontinued");
 
                     b.HasIndex("Isbn")
@@ -477,11 +475,13 @@ namespace BookStore.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("BookStore.Domain.Catalog.Book", null)
+                    b.HasOne("BookStore.Domain.Catalog.Book", "Book")
                         .WithMany("BookAuthors")
                         .HasForeignKey("BookId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Book");
                 });
 
             modelBuilder.Entity("BookStore.Domain.Catalog.Category", b =>
