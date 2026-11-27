@@ -9,6 +9,10 @@ public class IdentityPasswordHasher : IPasswordHasher
 {
     private readonly PasswordHasher<User> _hasher = new();
 
+    public IdentityPasswordHasher() => DummyHash = Hash(Guid.NewGuid().ToString());
+
+    public string DummyHash { get; }
+
     public string Hash(string password) => _hasher.HashPassword(null!, password);
 
     public bool Verify(string hash, string password) =>

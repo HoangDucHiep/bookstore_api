@@ -1,3 +1,4 @@
+using BookStore.Application.Auth;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Infrastructure.Auth;
 using BookStore.Infrastructure.Common;
@@ -7,6 +8,7 @@ using BookStore.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace BookStore.Infrastructure;
 
@@ -28,6 +30,12 @@ public static class DependencyInjection
         services.AddScoped<IEmailOutbox, EmailOutboxService>();
         services.AddScoped<IEmailOutboxProcessor, EmailOutboxProcessor>();
         services.AddHostedService<EmailOutboxWorker>();
+        services.AddOptions<JwtOptions>().Bind(config.GetSection(JwtOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
+        services.Configure<AdminOptions>(config.GetSection(AdminOptions.SectionName));
+        services.AddScoped<AdminSeeder>();
+        services.AddHostedService<AdminSeedHostedService>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
         return services;
     }

@@ -17,6 +17,7 @@ builder.Host.UseSerilog((context, services, logger) => logger
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+builder.Services.AddAppAuthentication();
 builder.Services.AddAppRateLimiting(builder.Configuration);
 builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>());
 builder.Services.AddProblemDetails(options =>
@@ -44,6 +45,8 @@ else
 }
 
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

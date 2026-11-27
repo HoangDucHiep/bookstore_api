@@ -7,7 +7,7 @@ namespace BookStore.Api.Features.Auth;
 [ApiController]
 [Route("api/v1/auth")]
 [EnableRateLimiting(RateLimitPolicies.Auth)]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(IAuthService authService, ISessionService sessionService) : ControllerBase
 {
     /// <summary>Đăng ký tài khoản mới và gửi email xác nhận.</summary>
     [HttpPost("register")]
@@ -38,4 +38,31 @@ public class AuthController(IAuthService authService) : ControllerBase
     public async Task<IActionResult> ResendConfirmationAsync(
         ResendConfirmationRequest request, CancellationToken cancellationToken) =>
         Ok(await authService.ResendConfirmationAsync(request, cancellationToken));
+
+    /// <summary>Đăng nhập; trả access token (15 phút) và refresh token (7 ngày).</summary>
+    [HttpPost("login")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken) =>
+        Ok(await sessionService.LoginAsync(request, cancellationToken));
+
+    /// <summary>Đổi refresh token lấy cặp token mới; token cũ bị vô hiệu (rotation).</summary>
+    [HttpPost("refresh")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken) =>
+        Ok(await sessionService.RefreshAsync(request, cancellationToken));
+
+    /// <summary>Đăng xuất bằng cách thu hồi refresh token.</summary>
+    [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> LogoutAsync(RefreshTokenRequest request, CancellationToken cancellationToken)
+    {
+        await sessionService.LogoutAsync(request, cancellationToken);
+        return NoContent();
+    }
 }

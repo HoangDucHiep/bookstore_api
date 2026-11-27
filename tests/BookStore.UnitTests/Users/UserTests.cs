@@ -22,4 +22,17 @@ public class UserTests
         user.ConfirmEmail();
         user.EmailConfirmed.Should().BeTrue();
     }
+
+    [Fact]
+    public void CreateAdmin_CreatesConfirmedActiveAdmin()
+    {
+        var user = User.CreateAdmin("admin@example.com", "hash", "Administrator", DateTime.UtcNow);
+
+        user.Role.Should().Be(UserRole.Admin);
+        user.CanSignIn.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CanSignIn_UnconfirmedUser_False() =>
+        User.Register("an@example.com", "hash", "An", DateTime.UtcNow).CanSignIn.Should().BeFalse();
 }
