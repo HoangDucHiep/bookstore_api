@@ -125,6 +125,8 @@ namespace BookStore.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AverageRating");
+
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("CreatedAt");
@@ -139,6 +141,8 @@ namespace BookStore.Infrastructure.Migrations
 
                     b.HasIndex("Slug")
                         .IsUnique();
+
+                    b.HasIndex("SoldCount");
 
                     b.ToTable("Books", null, t =>
                         {
