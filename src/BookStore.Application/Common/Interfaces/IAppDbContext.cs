@@ -1,5 +1,6 @@
 using BookStore.Domain.Users;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace BookStore.Application.Common.Interfaces;
 
@@ -9,6 +10,10 @@ public interface IAppDbContext
     DbSet<User> Users { get; }
     DbSet<EmailToken> EmailTokens { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<Address> Addresses { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Mở transaction để nhiều SaveChanges thành một đơn vị (vd đổi địa chỉ mặc định, checkout).</summary>
+    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 }
