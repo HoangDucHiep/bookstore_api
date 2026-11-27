@@ -1,30 +1,48 @@
-using System.Reflection;
-using BookStore.Api.Middleware;
-using BookStore.Application.Common.Exceptions;
-using BookStore.Domain.Common;
-using BookStore.Infrastructure;
+using System.Xml.Linq;
 using FluentAssertions;
 
 namespace BookStore.UnitTests.Architecture;
 
+/// <summary>
+/// Đọc ProjectReference trong .csproj (không dựa vào assembly) để bắt cả tham chiếu thừa chưa dùng tới.
+/// </summary>
 public class DependencyRulesTests
 {
-    public static TheoryData<Assembly, string[]> Rules => new()
+    public static TheoryData<string, string[]> Rules => new()
     {
-        { typeof(DomainException).Assembly, [] },
-        { typeof(AppException).Assembly, ["BookStore.Domain"] },
-        { typeof(DependencyInjection).Assembly, ["BookStore.Application", "BookStore.Domain"] },
-        { typeof(CorrelationIdMiddleware).Assembly, ["BookStore.Application", "BookStore.Infrastructure", "BookStore.Domain"] },
+        { "src/BookStore.Domain", [] },
+        { "src/BookStore.Application", ["BookStore.Domain"] },
+        { "src/BookStore.Infrastructure", ["BookStore.Application"] },
+        { "src/BookStore.Api", ["BookStore.Application", "BookStore.Infrastructure"] },
     };
 
     [Theory]
     [MemberData(nameof(Rules))]
-    public void Project_ReferencesOnlyAllowedProjects(Assembly assembly, string[] allowed)
+    public void Project_ReferencesOnlyAllowedProjects(string projectDir, string[] allowed)
     {
-        var referenced = assembly.GetReferencedAssemblies()
-            .Select(a => a.Name!)
-            .Where(n => n.StartsWith("BookStore."));
+        var name = Path.GetFileName(projectDir);
+        var csproj = Path.Combine(FindRepoRoot(), projectDir, $"{name}.csproj");
 
-        referenced.Should().BeSubsetOf(allowed);
+        var referenced = XDocument.Load(csproj)
+            .Descendants("ProjectReference")
+            .Select(e => Path.GetFileNameWithoutExtension((string)e.Attribute("Include")!));
+
+        referenced.Should().BeEquivalentTo(allowed);
+    }
+
+    [Fact]
+    public void Domain_HasNoPackageReferences()
+    {
+        var csproj = Path.Combine(FindRepoRoot(), "src/BookStore.Domain/BookStore.Domain.csproj");
+
+        XDocument.Load(csproj).Descendants("PackageReference").Should().BeEmpty();
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "BookStore.slnx")))
+            dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Không tìm thấy BookStore.slnx.");
     }
 }
