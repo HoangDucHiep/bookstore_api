@@ -64,6 +64,8 @@ public class Book
             throw new DomainException("Slug sách không được để trống.");
         if (price < 0)
             throw new DomainException("Giá gốc không được âm.");
+        if (price != Math.Truncate(price) || discountPrice is { } whole && whole != Math.Truncate(whole))
+            throw new DomainException("Giá phải là số nguyên VND.");
         if (discountPrice is { } discount && (discount < 0 || discount >= price))
             throw new DomainException("Giá khuyến mãi phải lớn hơn hoặc bằng 0 và thấp hơn giá gốc.");
         if (stock < 0)

@@ -53,6 +53,13 @@ public class BookTests
     }
 
     [Fact]
+    public void Create_NonWholeVndAmounts_Throws()
+    {
+        ((Action)(() => NewBook(price: 100_000.5m))).Should().Throw<DomainException>();
+        ((Action)(() => NewBook(price: 100_000, discount: 50_000.5m))).Should().Throw<DomainException>();
+    }
+
+    [Fact]
     public void Create_NegativePriceOrStock_Throws()
     {
         ((Action)(() => NewBook(price: -1))).Should().Throw<DomainException>();

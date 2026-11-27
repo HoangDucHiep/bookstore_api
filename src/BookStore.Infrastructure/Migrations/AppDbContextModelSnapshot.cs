@@ -142,7 +142,10 @@ namespace BookStore.Infrastructure.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("Books", (string)null);
+                    b.ToTable("Books", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Books_DiscountPrice", "\"DiscountPrice\" IS NULL OR (\"DiscountPrice\" >= 0 AND \"DiscountPrice\" < \"Price\")");
+                        });
                 });
 
             modelBuilder.Entity("BookStore.Domain.Catalog.BookAuthor", b =>
