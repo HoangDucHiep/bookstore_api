@@ -11,7 +11,7 @@ namespace BookStore.Application.Catalog.Books;
 /// <summary>
 /// Deleted Book bị lọc bằng global query filter nên mọi truy vấn ở đây (cả admin lẫn public) coi sách đã xóa là không tồn tại.
 /// </summary>
-public class BookService(IAppDbContext db, IClock clock) : IBookService
+public class BookService(IAppDbContext db, IClock clock, ICatalogCache cache) : IBookService
 {
     public Task<PagedResult<BookListItemResponse>> ListAsync(CatalogListQuery query, CancellationToken cancellationToken)
     {
@@ -79,6 +79,59 @@ public class BookService(IAppDbContext db, IClock clock) : IBookService
         return ProjectListItems(ordered).ToPagedResultAsync(query.Page, query.PageSize, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<BookListItemResponse>> GetRelatedAsync(
+        Guid id, RelatedBooksQuery query, CancellationToken cancellationToken)
+    {
+        var categoryId = await db.Books.AsNoTracking()
+            .Where(b => b.Id == id)
+            .Select(b => (Guid?)b.CategoryId)
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy sách.");
+
+        var items = await ProjectListItems(
+                db.Books.AsNoTracking()
+                    .Where(b => b.CategoryId == categoryId && b.Id != id)
+                    .OrderByDescending(b => b.SoldCount)
+                    .ThenByDescending(b => b.AverageRating)
+                    .ThenByDescending(b => b.CreatedAt)
+                    .ThenBy(b => b.Id)
+                    .Take(query.Limit))
+            .ToListAsync(cancellationToken);
+
+        return FreezeItems(items);
+    }
+
+    public Task<PagedResult<BookListItemResponse>> GetBestSellersAsync(
+        FeaturedBooksQuery query, CancellationToken cancellationToken) =>
+        cache.GetOrCreateAsync(
+            CatalogCacheRegion.Books,
+            $"best-sellers:p{query.Page}:s{query.PageSize}",
+            async ct => Freeze(await ProjectListItems(
+                    db.Books.AsNoTracking()
+                        .OrderByDescending(b => b.SoldCount)
+                        .ThenByDescending(b => b.CreatedAt)
+                        .ThenBy(b => b.Id))
+                .ToPagedResultAsync(query.Page, query.PageSize, ct)),
+            cancellationToken);
+
+    public Task<PagedResult<BookListItemResponse>> GetNewestAsync(
+        FeaturedBooksQuery query, CancellationToken cancellationToken) =>
+        cache.GetOrCreateAsync(
+            CatalogCacheRegion.Books,
+            $"newest:p{query.Page}:s{query.PageSize}",
+            async ct => Freeze(await ProjectListItems(
+                    db.Books.AsNoTracking()
+                        .OrderByDescending(b => b.CreatedAt)
+                        .ThenBy(b => b.Id))
+                .ToPagedResultAsync(query.Page, query.PageSize, ct)),
+            cancellationToken);
+
+    private static IReadOnlyList<BookListItemResponse> FreezeItems(IReadOnlyList<BookListItemResponse> items) =>
+        Array.AsReadOnly(items.Select(b => b with { Authors = Array.AsReadOnly(b.Authors.ToArray()) }).ToArray());
+
+    private static PagedResult<BookListItemResponse> Freeze(PagedResult<BookListItemResponse> result) =>
+        new(FreezeItems(result.Items), result.Page, result.PageSize, result.TotalCount);
+
     private IQueryable<BookListItemResponse> ProjectListItems(IQueryable<Book> books) =>
         books.Select(b => new BookListItemResponse(
             b.Id, b.Title, b.Slug, b.Isbn, b.Price, b.DiscountPrice, b.DiscountPrice ?? b.Price,
@@ -112,6 +165,7 @@ public class BookService(IAppDbContext db, IClock clock) : IBookService
             request.IsDiscontinued, request.AuthorIds, clock.UtcNow);
         db.Books.Add(book);
         await SaveWithConflictHandlingAsync(cancellationToken);
+        cache.Invalidate(CatalogCacheRegion.Books);
         return await GetAsync(book.Id, cancellationToken);
     }
 
@@ -128,6 +182,7 @@ public class BookService(IAppDbContext db, IClock clock) : IBookService
             request.Stock, request.PublishedYear, request.Pages, request.CategoryId, request.PublisherId,
             request.IsDiscontinued, request.AuthorIds, clock.UtcNow);
         await SaveWithConflictHandlingAsync(cancellationToken);
+        cache.Invalidate(CatalogCacheRegion.Books);
         return await GetAsync(id, cancellationToken);
     }
 
@@ -138,6 +193,7 @@ public class BookService(IAppDbContext db, IClock clock) : IBookService
 
         book.Delete(clock.UtcNow);
         await db.SaveChangesAsync(cancellationToken);
+        cache.Invalidate(CatalogCacheRegion.Books);
     }
 
     private Task<BookDetailResponse?> QueryDetails(Expression<Func<Book, bool>> predicate, CancellationToken cancellationToken) =>
