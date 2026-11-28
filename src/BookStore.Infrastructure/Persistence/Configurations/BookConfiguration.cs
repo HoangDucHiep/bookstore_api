@@ -26,8 +26,6 @@ public class BookConfiguration : IEntityTypeConfiguration<Book>
         builder.HasIndex(b => b.PublisherId);
         builder.HasIndex(b => b.IsDiscontinued);
         builder.HasIndex(b => b.CreatedAt);
-        builder.HasIndex(b => b.AverageRating);
-        builder.HasIndex(b => b.SoldCount);
 
         builder.ToTable(t => t.HasCheckConstraint(
             "CK_Books_DiscountPrice",
