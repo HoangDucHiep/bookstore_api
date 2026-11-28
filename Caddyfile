@@ -1,0 +1,5 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS (Let's Encrypt) cho $DOMAIN, rồi chuyển request vào api.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy api:8080
+}
