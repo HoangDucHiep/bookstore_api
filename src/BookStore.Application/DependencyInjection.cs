@@ -45,6 +45,8 @@ public static class DependencyInjection
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
         services.AddScoped<IAdminOrderService, AdminOrderService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IVnPayIpnService, VnPayIpnService>();
+        services.AddScoped<IVnPayReturnService, VnPayReturnService>();
         services.AddScoped<IBookRatingService, BookRatingService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<IAdminStatsService, AdminStatsService>();
