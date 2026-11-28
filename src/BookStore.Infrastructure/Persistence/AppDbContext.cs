@@ -1,5 +1,6 @@
 using BookStore.Application.Common.Interfaces;
 using BookStore.Domain.Catalog;
+using BookStore.Domain.Coupons;
 using BookStore.Domain.Email;
 using BookStore.Domain.Shopping;
 using BookStore.Domain.Users;
@@ -22,6 +23,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BookImage> BookImages => Set<BookImage>();
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<CouponUsage> CouponUsages => Set<CouponUsage>();
     public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>

@@ -1,3 +1,5 @@
+using BookStore.Application.Coupons;
+
 namespace BookStore.Application.Carts;
 
 /// <summary>
@@ -10,4 +12,5 @@ public record CartResponse(
     IReadOnlyList<CartItemResponse> Items,
     decimal Subtotal,
     int TotalQuantity,
-    bool HasInvalidItems);
+    bool HasInvalidItems,
+    CouponPreviewResponse? CouponPreview = null);
