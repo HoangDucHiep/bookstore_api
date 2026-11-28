@@ -11,6 +11,7 @@ public class User
     public string PasswordHash { get; private set; } = "";
     public string FullName { get; private set; } = "";
     public string? Phone { get; private set; }
+    public string? AvatarUrl { get; private set; }
     public UserRole Role { get; private set; }
     public bool EmailConfirmed { get; private set; }
     public bool IsActive { get; private set; }
@@ -67,4 +68,13 @@ public class User
         FullName = fullName.Trim();
         Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
     }
+
+    public void UpdateAvatar(string avatarUrl)
+    {
+        if (string.IsNullOrWhiteSpace(avatarUrl))
+            throw new DomainException("Đường dẫn ảnh đại diện không được để trống.");
+        AvatarUrl = avatarUrl.Trim();
+    }
+
+    public void RemoveAvatar() => AvatarUrl = null;
 }
