@@ -139,4 +139,40 @@ public class CheckoutCouponTests(PostgresFixture postgres) : CheckoutTestBase(po
 
         await act.Should().ThrowAsync<DbUpdateException>();
     }
+
+    [Fact]
+    public async Task Checkout_CouponDeactivatedWhileCheckoutWaitsForItsRow_IsRejectedAndStockRestored()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin, stock: 5);
+        var coupon = await CreateCouponAsync(admin, "SALE10");
+        var customer = await NewCustomerAsync("a@example.com");
+        await AddToCartAsync(customer, book.Id, 2);
+
+        // Giả lập admin đang tắt coupon: giữ khóa dòng coupon bằng một transaction chưa commit.
+        await using var adminTx = await Db.Database.BeginTransactionAsync();
+        await Db.Coupons.Where(c => c.Id == coupon.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.IsActive, false));
+
+        var checkout = CheckoutAsync(customer, "SALE10");
+        // Chờ tới khi checkout thực sự bị chặn ở khóa dòng (đã trừ kho rồi mới tới coupon).
+        for (var i = 0; i < 200; i++)
+        {
+            var waiting = await Db.Database.SqlQuery<int>(
+                $"SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
+                .ToListAsync();
+            if (waiting.Single() > 0)
+                break;
+            await Task.Delay(50);
+        }
+
+        checkout.IsCompleted.Should().BeFalse("checkout phải đợi khóa dòng coupon thay vì đọc bản cũ");
+        await adminTx.CommitAsync();
+        var response = await checkout;
+
+        (await CouponReasonAsync(response)).Should().Be("Inactive");
+        (await StockOfAsync(book.Id)).Should().Be(5);
+        (await CartItemCountAsync(customer)).Should().Be(1);
+        (await OrderCountAsync()).Should().Be(0);
+        (await Db.Coupons.AsNoTracking().SingleAsync(c => c.Id == coupon.Id)).UsedCount.Should().Be(0);
+    }
 }

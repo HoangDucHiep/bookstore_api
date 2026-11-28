@@ -162,7 +162,12 @@ public class CheckoutService(
     private async Task<(Coupon Coupon, decimal Discount)> ApplyCouponAsync(
         string code, Guid userId, decimal subtotal, DateTime now, CancellationToken cancellationToken)
     {
-        var coupon = await db.Coupons.AsNoTracking().SingleOrDefaultAsync(c => c.Code == code, cancellationToken)
+        // Khóa dòng coupon trước khi đánh giá: admin sửa/tắt/xóa coupon phải xếp hàng sau checkout này (hoặc trước nó),
+        // nên điều kiện kiểm tra và số tiền giảm luôn tính trên đúng bản đang có hiệu lực. Bỏ query filter vì SQL đã tự loại coupon đã xóa.
+        var coupon = await db.Coupons
+                         .FromSqlInterpolated($"""SELECT * FROM "Coupons" WHERE "Code" = {code} AND NOT "IsDeleted" FOR UPDATE""")
+                         .IgnoreQueryFilters().AsNoTracking()
+                         .SingleOrDefaultAsync(cancellationToken)
                      ?? throw new CheckoutCouponRejectedException(CouponRejectionReasons.NotFound, "Không tìm thấy mã giảm giá.");
 
         // Đếm lượt của user an toàn vì mọi checkout của cùng user đều đang xếp hàng sau khóa giỏ ở bước 1.
