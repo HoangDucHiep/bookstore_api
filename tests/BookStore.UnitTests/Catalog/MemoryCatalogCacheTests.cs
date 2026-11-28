@@ -8,10 +8,36 @@ namespace BookStore.UnitTests.Catalog;
 
 public class MemoryCatalogCacheTests
 {
-    private static MemoryCatalogCache CreateCache(TimeSpan? expiration = null) =>
+    private static MemoryCatalogCache CreateCache(TimeSpan? expiration = null, MemoryCache? memory = null) =>
         new(
-            new MemoryCache(new MemoryCacheOptions()),
+            memory ?? new MemoryCache(new MemoryCacheOptions { SizeLimit = 1000 }),
             Options.Create(new CatalogCacheOptions { Expiration = expiration ?? TimeSpan.FromMinutes(5) }));
+
+    [Fact]
+    public async Task GetOrCreateAsync_ManyDistinctKeys_NeverExceedsSizeLimit()
+    {
+        using var memory = new MemoryCache(new MemoryCacheOptions { SizeLimit = 50, TrackStatistics = true });
+        var cache = CreateCache(memory: memory);
+
+        for (var i = 0; i < 500; i++)
+            await cache.GetOrCreateAsync(CatalogCacheRegion.Categories, $"k{i}", _ => Task.FromResult(i), CancellationToken.None);
+
+        memory.GetCurrentStatistics()!.CurrentEntryCount.Should().BeLessThanOrEqualTo(50);
+    }
+
+    [Fact]
+    public async Task Invalidate_RemovesOldVersionEntriesPromptly()
+    {
+        using var memory = new MemoryCache(new MemoryCacheOptions { SizeLimit = 1000, TrackStatistics = true });
+        var cache = CreateCache(memory: memory);
+        for (var i = 0; i < 10; i++)
+            await cache.GetOrCreateAsync(CatalogCacheRegion.Books, $"k{i}", _ => Task.FromResult(i), CancellationToken.None);
+        memory.GetCurrentStatistics()!.CurrentEntryCount.Should().Be(10);
+
+        cache.Invalidate(CatalogCacheRegion.Books);
+
+        memory.GetCurrentStatistics()!.CurrentEntryCount.Should().Be(0);
+    }
 
     [Fact]
     public async Task GetOrCreateAsync_SameRegionAndKey_ReturnsCachedValueWithoutRecomputing()
