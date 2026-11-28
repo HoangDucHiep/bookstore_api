@@ -2,7 +2,7 @@
 
 RESTful backend API cho cửa hàng sách trực tuyến, xây dựng bằng **ASP.NET Core (.NET 10)** và **PostgreSQL 16** theo Clean Architecture đơn giản, tổ chức theo từng feature.
 
-- **Live Swagger (placeholder):** `https://<your-deployed-host>/swagger` *(cập nhật sau khi deploy)*
+- **Live Swagger:** https://bookstore.hoanghiep.online/swagger (API chạy trên AWS EC2, xem [docs/deploy-ec2.md](docs/deploy-ec2.md))
 - **Swagger Docker local:** `http://localhost:8080/swagger` (chỉ bật ở môi trường `Development`)
 - **Health check:** `GET /health` hoặc `GET /api/v1/health`
 
