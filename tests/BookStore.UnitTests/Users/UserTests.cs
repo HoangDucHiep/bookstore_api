@@ -80,4 +80,37 @@ public class UserTests
 
         act.Should().Throw<DomainException>();
     }
+
+    [Fact]
+    public void UpdateAvatar_ValidUrl_SetsAvatarUrl()
+    {
+        var user = User.Register("an@example.com", "hash", "An", DateTime.UtcNow);
+
+        user.UpdateAvatar("  /uploads/avatars/abc.webp  ");
+
+        user.AvatarUrl.Should().Be("/uploads/avatars/abc.webp");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void UpdateAvatar_BlankUrl_Throws(string blank)
+    {
+        var user = User.Register("an@example.com", "hash", "An", DateTime.UtcNow);
+
+        var act = () => user.UpdateAvatar(blank);
+
+        act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void RemoveAvatar_ClearsAvatarUrl()
+    {
+        var user = User.Register("an@example.com", "hash", "An", DateTime.UtcNow);
+        user.UpdateAvatar("https://cdn.example.com/avatars/abc.webp");
+
+        user.RemoveAvatar();
+
+        user.AvatarUrl.Should().BeNull();
+    }
 }
