@@ -58,7 +58,28 @@ public class Order
     /// <summary>COD: tạo đơn Processing + Unpaid ngay (không có bước admin xác nhận).</summary>
     public static Order PlaceCod(
         Guid userId, IReadOnlyCollection<OrderLine> lines, decimal discountAmount, decimal shippingFee,
-        Guid? couponId, string? couponCode, ShippingAddressSnapshot address, string? note, DateTime now)
+        Guid? couponId, string? couponCode, ShippingAddressSnapshot address, string? note, DateTime now) =>
+        Place(userId, lines, discountAmount, shippingFee, couponId, couponCode, address, note, now,
+            PaymentMethod.COD, OrderStatus.Processing, null);
+
+    /// <summary>
+    /// VNPay: tạo đơn Pending + Unpaid, chờ IPN. <paramref name="expiresAt"/> chốt một lần từ lúc tạo đơn (PRD) và không bao giờ đổi
+    /// khi thanh toán lại; <c>vnp_ExpireDate</c> lấy đúng giá trị này.
+    /// </summary>
+    public static Order PlaceVnPay(
+        Guid userId, IReadOnlyCollection<OrderLine> lines, decimal discountAmount, decimal shippingFee,
+        Guid? couponId, string? couponCode, ShippingAddressSnapshot address, string? note, DateTime now, DateTime expiresAt)
+    {
+        if (expiresAt <= now)
+            throw new DomainException("Hạn thanh toán phải sau thời điểm tạo đơn.");
+        return Place(userId, lines, discountAmount, shippingFee, couponId, couponCode, address, note, now,
+            PaymentMethod.VNPay, OrderStatus.Pending, expiresAt);
+    }
+
+    private static Order Place(
+        Guid userId, IReadOnlyCollection<OrderLine> lines, decimal discountAmount, decimal shippingFee,
+        Guid? couponId, string? couponCode, ShippingAddressSnapshot address, string? note, DateTime now,
+        PaymentMethod method, OrderStatus status, DateTime? expiresAt)
     {
         if (userId == Guid.Empty)
             throw new DomainException("Người dùng không hợp lệ.");
@@ -81,9 +102,10 @@ public class Order
         {
             Id = Guid.NewGuid(),
             UserId = userId,
-            Status = OrderStatus.Processing,
-            PaymentMethod = PaymentMethod.COD,
+            Status = status,
+            PaymentMethod = method,
             PaymentStatus = PaymentStatus.Unpaid,
+            ExpiresAt = expiresAt,
             ShippingFee = shippingFee,
             DiscountAmount = discountAmount,
             CouponId = couponId,
