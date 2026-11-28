@@ -36,6 +36,9 @@ public class CouponRateLimitTests(PostgresFixture postgres) : CatalogApiTestBase
         codes.Should().OnlyContain(c => c == HttpStatusCode.OK);
         blocked.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         blocked.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        using var json = System.Text.Json.JsonDocument.Parse(await blocked.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("status").GetInt32().Should().Be(429);
+        json.RootElement.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty();
     }
 
     [Fact]
