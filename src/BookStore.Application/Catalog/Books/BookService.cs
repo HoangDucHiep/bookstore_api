@@ -21,16 +21,73 @@ public class BookService(IAppDbContext db, IClock clock) : IBookService
             books = books.Where(b => b.Title.ToLower().Contains(term) || b.Slug.Contains(term));
         }
 
-        return books
-            .OrderByDescending(b => b.CreatedAt).ThenBy(b => b.Id)
-            .Select(b => new BookListItemResponse(
-                b.Id, b.Title, b.Slug, b.Isbn, b.Price, b.DiscountPrice, b.DiscountPrice ?? b.Price,
-                b.Stock, b.IsDiscontinued,
-                db.Categories.Where(c => c.Id == b.CategoryId).Select(c => c.Name).First(),
-                db.Publishers.Where(p => p.Id == b.PublisherId).Select(p => p.Name).First(),
-                b.CreatedAt, b.UpdatedAt))
+        return ProjectListItems(books.OrderByDescending(b => b.CreatedAt).ThenBy(b => b.Id))
             .ToPagedResultAsync(query, cancellationToken);
     }
+
+    public Task<PagedResult<BookListItemResponse>> SearchAsync(BookListQuery query, CancellationToken cancellationToken)
+    {
+        var books = db.Books.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim().ToLowerInvariant();
+            var isbnTerm = term.Replace("-", "").Replace(" ", "");
+            books = books.Where(b =>
+                b.Title.ToLower().Contains(term)
+                || (isbnTerm.Length > 0 && b.Isbn != null && b.Isbn.ToLower().Contains(isbnTerm))
+                || b.BookAuthors.Any(ba => db.Authors.Any(a => a.Id == ba.AuthorId && a.Name.ToLower().Contains(term))));
+        }
+
+        if (query.CategoryId is { } categoryId)
+        {
+            books = books.Where(b =>
+                b.CategoryId == categoryId
+                || db.Categories.Any(c => c.Id == b.CategoryId && c.ParentId == categoryId));
+        }
+
+        if (query.AuthorId is { } authorId)
+            books = books.Where(b => b.BookAuthors.Any(ba => ba.AuthorId == authorId));
+
+        if (query.PublisherId is { } publisherId)
+            books = books.Where(b => b.PublisherId == publisherId);
+
+        if (query.MinPrice is { } minPrice)
+            books = books.Where(b => (b.DiscountPrice ?? b.Price) >= minPrice);
+
+        if (query.MaxPrice is { } maxPrice)
+            books = books.Where(b => (b.DiscountPrice ?? b.Price) <= maxPrice);
+
+        if (query.InStock is { } inStock)
+            books = inStock
+                ? books.Where(b => b.Stock > 0 && !b.IsDiscontinued)
+                : books.Where(b => b.Stock == 0 || b.IsDiscontinued);
+
+        if (query.MinRating is { } minRating)
+            books = books.Where(b => b.AverageRating >= minRating);
+
+        var ordered = BookSortBy.Normalize(query.SortBy) switch
+        {
+            BookSortBy.PriceAsc => books.OrderBy(b => b.DiscountPrice ?? b.Price).ThenByDescending(b => b.CreatedAt).ThenBy(b => b.Id),
+            BookSortBy.PriceDesc => books.OrderByDescending(b => b.DiscountPrice ?? b.Price).ThenByDescending(b => b.CreatedAt).ThenBy(b => b.Id),
+            BookSortBy.Bestselling => books.OrderByDescending(b => b.SoldCount).ThenByDescending(b => b.CreatedAt).ThenBy(b => b.Id),
+            BookSortBy.Rating => books.OrderByDescending(b => b.AverageRating).ThenByDescending(b => b.ReviewCount).ThenByDescending(b => b.CreatedAt).ThenBy(b => b.Id),
+            _ => books.OrderByDescending(b => b.CreatedAt).ThenBy(b => b.Id),
+        };
+
+        return ProjectListItems(ordered).ToPagedResultAsync(query.Page, query.PageSize, cancellationToken);
+    }
+
+    private IQueryable<BookListItemResponse> ProjectListItems(IQueryable<Book> books) =>
+        books.Select(b => new BookListItemResponse(
+            b.Id, b.Title, b.Slug, b.Isbn, b.Price, b.DiscountPrice, b.DiscountPrice ?? b.Price,
+            b.Stock, b.IsDiscontinued, b.AverageRating, b.ReviewCount, b.SoldCount,
+            db.Categories.Where(c => c.Id == b.CategoryId).Select(c => c.Name).First(),
+            db.Publishers.Where(p => p.Id == b.PublisherId).Select(p => p.Name).First(),
+            db.Authors.Where(a => b.BookAuthors.Any(ba => ba.AuthorId == a.Id))
+                .OrderBy(a => a.Name).ThenBy(a => a.Id)
+                .Select(a => new BookAuthorResponse(a.Id, a.Name)).ToList(),
+            b.CreatedAt, b.UpdatedAt));
 
     public async Task<BookDetailResponse> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await QueryDetails(b => b.Id == id, cancellationToken)

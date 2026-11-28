@@ -5,14 +5,18 @@ namespace BookStore.Application.Catalog;
 
 internal static class CatalogQueryExtensions
 {
+    public static Task<PagedResult<T>> ToPagedResultAsync<T>(
+        this IQueryable<T> query, CatalogListQuery paging, CancellationToken cancellationToken) =>
+        query.ToPagedResultAsync(paging.Page, paging.PageSize, cancellationToken);
+
     public static async Task<PagedResult<T>> ToPagedResultAsync<T>(
-        this IQueryable<T> query, CatalogListQuery paging, CancellationToken cancellationToken)
+        this IQueryable<T> query, int page, int pageSize, CancellationToken cancellationToken)
     {
         var total = await query.CountAsync(cancellationToken);
         var items = await query
-            .Skip((paging.Page - 1) * paging.PageSize)
-            .Take(paging.PageSize)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
-        return new PagedResult<T>(items, paging.Page, paging.PageSize, total);
+        return new PagedResult<T>(items, page, pageSize, total);
     }
 }
