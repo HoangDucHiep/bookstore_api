@@ -161,6 +161,50 @@ namespace BookStore.Infrastructure.Migrations
                     b.ToTable("BookAuthors", (string)null);
                 });
 
+            modelBuilder.Entity("BookStore.Domain.Catalog.BookImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ThumbnailUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BookImages_BookId_Primary")
+                        .HasFilter("\"IsPrimary\"");
+
+                    b.ToTable("BookImages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BookImages_SortOrder", "\"SortOrder\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("BookStore.Domain.Catalog.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -477,6 +521,17 @@ namespace BookStore.Infrastructure.Migrations
 
                     b.HasOne("BookStore.Domain.Catalog.Book", "Book")
                         .WithMany("BookAuthors")
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+                });
+
+            modelBuilder.Entity("BookStore.Domain.Catalog.BookImage", b =>
+                {
+                    b.HasOne("BookStore.Domain.Catalog.Book", "Book")
+                        .WithMany()
                         .HasForeignKey("BookId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

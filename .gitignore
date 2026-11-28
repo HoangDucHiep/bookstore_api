@@ -8,3 +8,7 @@ uploads/
 appsettings.*.local.json
 *.pfx
 TestResults/
+
+# Six Labors license (never commit)
+sixlabors.lic
+*.lic

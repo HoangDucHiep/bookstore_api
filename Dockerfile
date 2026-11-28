@@ -10,7 +10,9 @@ COPY src/BookStore.Api/BookStore.Api.csproj src/BookStore.Api/
 RUN dotnet restore src/BookStore.Api/BookStore.Api.csproj
 
 COPY src/ src/
-RUN dotnet publish src/BookStore.Api/BookStore.Api.csproj -c Release -o /app/publish --no-restore
+# Khóa license ImageSharp chỉ được mount cho đúng bước publish (BuildKit secret), không nằm trong layer hay image cuối.
+# Thiếu khóa thì ImageSharp tự báo lỗi "No Six Labors license found" ở bước này.
+RUN --mount=type=secret,id=sixlabors,env=SixLaborsLicenseKey     dotnet publish src/BookStore.Api/BookStore.Api.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Author> Authors => Set<Author>();
     public DbSet<Publisher> Publishers => Set<Publisher>();
     public DbSet<Book> Books => Set<Book>();
+    public DbSet<BookImage> BookImages => Set<BookImage>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
         Database.BeginTransactionAsync(cancellationToken);

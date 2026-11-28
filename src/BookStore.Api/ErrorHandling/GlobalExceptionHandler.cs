@@ -22,6 +22,7 @@ public class GlobalExceptionHandler(
             ForbiddenException => (StatusCodes.Status403Forbidden, "Không đủ quyền thực hiện."),
             ConflictException => (StatusCodes.Status409Conflict, "Xung đột dữ liệu."),
             BusinessRuleException or DomainException => (StatusCodes.Status422UnprocessableEntity, "Vi phạm quy tắc nghiệp vụ."),
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, "Dữ liệu gửi lên quá lớn."),
             _ => (StatusCodes.Status500InternalServerError, "Lỗi hệ thống."),
         };
 
