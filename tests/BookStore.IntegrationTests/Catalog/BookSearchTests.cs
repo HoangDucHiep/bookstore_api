@@ -272,8 +272,8 @@ public class BookSearchTests(PostgresFixture postgres) : CatalogApiTestBase(post
         var a1 = await CreateAuthorAsync(admin, "Tác giả Một");
         var a2 = await CreateAuthorAsync(admin, "Tác giả Hai");
 
-        for (var i = 1; i <= 5; i++)
-            await CreateBookAsync(admin, $"Lập trình {i}", cat.Id, pub.Id, [a1.Id, a2.Id]);
+        // Có đủ search + category + sort để query phức tạp nhất vẫn không phát sinh N+1.
+        const string queryString = "page=1&pageSize=50&search=Lập trình&sortBy=rating";
 
         var counter = new SqlCommandCounter();
         using var instrumentedFactory = new BookStoreApiFactory(Db.Database.GetConnectionString()!)
@@ -287,15 +287,29 @@ public class BookSearchTests(PostgresFixture postgres) : CatalogApiTestBase(post
             }));
         using var client = instrumentedFactory.CreateClient();
 
-        counter.Reset();
-        var response = await client.GetAsync($"{PublicUrl}?page=1&pageSize=20");
+        async Task<(int SqlCount, int Items)> MeasureAsync()
+        {
+            counter.Reset();
+            var response = await client.GetAsync($"{PublicUrl}?{queryString}&categoryId={cat.Id}");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var result = (await response.Content.ReadFromJsonAsync<PagedResult<BookListItemResponse>>())!;
+            result.Items.Should().OnlyContain(b => b.Authors.Count == 2);
+            return (counter.Count, result.Items.Count);
+        }
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = (await response.Content.ReadFromJsonAsync<PagedResult<BookListItemResponse>>())!;
-        result.Items.Should().HaveCount(5);
-        result.Items.Should().OnlyContain(b => b.Authors.Count == 2);
-        // Chỉ 1 câu COUNT + 1 câu SELECT (projection + LEFT JOIN), không phát sinh N+1 theo số sách.
-        counter.Count.Should().BeLessThanOrEqualTo(2);
+        for (var i = 1; i <= 4; i++)
+            await CreateBookAsync(admin, $"Lập trình {i}", cat.Id, pub.Id, [a1.Id, a2.Id]);
+        var small = await MeasureAsync();
+
+        for (var i = 5; i <= 8; i++)
+            await CreateBookAsync(admin, $"Lập trình {i}", cat.Id, pub.Id, [a1.Id, a2.Id]);
+        var large = await MeasureAsync();
+
+        small.Items.Should().Be(4);
+        large.Items.Should().Be(8);
+        // Đúng 2 câu: một COUNT cho phân trang và một SELECT (projection + tác giả), không phụ thuộc số sách.
+        small.SqlCount.Should().Be(2);
+        large.SqlCount.Should().Be(small.SqlCount);
     }
 
     private sealed class SqlCommandCounter : DbCommandInterceptor
