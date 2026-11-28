@@ -13,8 +13,11 @@ public class CouponsController(ICartService cartService) : ControllerBase
     /// <summary>
     /// Kiểm tra coupon trên subtotal giỏ hàng hiện tại (chỉ item hợp lệ, tính ở server); trả giảm dự kiến hoặc lý do (Reason) không dùng được.
     /// Chỉ xem trước, không tiêu thụ lượt dùng.
+    /// Giới hạn 10 lượt/phút/user (dùng chung với xem giỏ kèm couponCode).
     /// </summary>
+    [ServiceFilter<CouponLookupRateLimitFilter>]
     [HttpPost("validate")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<CouponPreviewResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
