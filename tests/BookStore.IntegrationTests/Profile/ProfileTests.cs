@@ -31,6 +31,7 @@ public class ProfileTests(PostgresFixture postgres) : ProfileAndAddressTestBase(
         profile.FullName.Should().Be("Nguyễn An");
         profile.Role.Should().Be("Customer");
         profile.Phone.Should().BeNull();
+        profile.AvatarUrl.Should().BeNull();
     }
 
     [Fact]
