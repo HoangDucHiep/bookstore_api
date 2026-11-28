@@ -2,6 +2,7 @@ using Amazon.Runtime;
 using Amazon.S3;
 using BookStore.Application.Auth;
 using BookStore.Application.Catalog;
+using BookStore.Application.Payments;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Infrastructure.Auth;
 using BookStore.Infrastructure.Caching;
@@ -10,6 +11,7 @@ using BookStore.Infrastructure.Email;
 using BookStore.Infrastructure.HealthChecks;
 using BookStore.Infrastructure.Persistence;
 using BookStore.Infrastructure.Storage;
+using BookStore.Infrastructure.VnPay;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
@@ -52,6 +54,9 @@ public static class DependencyInjection
         services.AddSingleton<ICatalogCache>(sp => new MemoryCatalogCache(
             sp.GetRequiredKeyedService<IMemoryCache>(CatalogCacheOptions.SectionName),
             sp.GetRequiredService<IOptions<CatalogCacheOptions>>()));
+        services.AddOptions<VnPayOptions>().Bind(config.GetSection(VnPayOptions.SectionName)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<VnPayOptions>, VnPayOptionsValidator>();
+        services.AddSingleton<IVnPayService, VnPayService>();
         services.AddStorage(config);
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
         return services;
