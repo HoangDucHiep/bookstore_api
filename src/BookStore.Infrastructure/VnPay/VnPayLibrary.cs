@@ -84,9 +84,28 @@ public sealed class VnPayLibrary(VnPayOptions options)
         if (string.IsNullOrEmpty(receivedHash))
             return false;
 
-        var expected = Encoding.ASCII.GetBytes(Sign(BuildSignData(signed)));
         var actual = Encoding.UTF8.GetBytes(receivedHash.ToLowerInvariant());
-        return CryptographicOperations.FixedTimeEquals(expected, actual);
+        if (Matches(signed, actual))
+            return true;
+
+        // Các mẫu của VNPay khác nhau ở tham số rỗng (PHP ký "key=", Java/.NET bỏ qua) nên thử thêm cách bỏ tham số rỗng.
+        // Cả hai đều cần HashSecret nên không làm yếu việc xác thực.
+        if (!signed.Values.Any(v => v.Length == 0))
+            return false;
+        var withoutEmpty = new SortedDictionary<string, string>(
+            signed.Where(p => p.Value.Length > 0).ToDictionary(p => p.Key, p => p.Value), StringComparer.Ordinal);
+        return Matches(withoutEmpty, actual);
+    }
+
+    private bool Matches(SortedDictionary<string, string> sorted, byte[] receivedLowerHex) =>
+        CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Sign(BuildSignData(sorted))), receivedLowerHex);
+
+    /// <summary>Đọc ngày giờ VNPay (yyyyMMddHHmmss, giờ Việt Nam) về UTC; sai định dạng hoặc rỗng thì trả null.</summary>
+    public static DateTime? TryParseVietnamTime(string? value)
+    {
+        if (!DateTime.TryParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+            return null;
+        return DateTime.SpecifyKind(local - VietnamOffset, DateTimeKind.Utc);
     }
 
     /// <summary>VND nguyên × 100, dạng số nguyên không dấu phân cách (tài liệu: Numeric, tối đa 12 chữ số). Không dùng số thực.</summary>

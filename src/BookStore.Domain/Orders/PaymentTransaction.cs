@@ -53,4 +53,42 @@ public class PaymentTransaction
             CreatedAt = now,
         };
     }
+
+    public const int ProviderTransactionNoMaxLength = 50;
+    public const int ResponseCodeMaxLength = 10;
+    public const int BankCodeMaxLength = 20;
+
+    /// <summary>IPN báo thanh toán thành công (vnp_ResponseCode = 00 và vnp_TransactionStatus = 00). Chỉ attempt còn Pending mới chuyển được.</summary>
+    public void MarkSucceeded(string? providerTransactionNo, string responseCode, string? bankCode, DateTime? payDateUtc, string rawData) =>
+        Complete(PaymentTransactionStatus.Succeeded, providerTransactionNo, responseCode, bankCode, payDateUtc, rawData);
+
+    /// <summary>IPN báo thất bại (khách hủy, hết thời gian, không đủ tiền...). Order không bị ảnh hưởng: khách được thanh toán lại tới ExpiresAt.</summary>
+    public void MarkFailed(string? providerTransactionNo, string responseCode, string? bankCode, DateTime? payDateUtc, string rawData) =>
+        Complete(PaymentTransactionStatus.Failed, providerTransactionNo, responseCode, bankCode, payDateUtc, rawData);
+
+    /// <summary>Lưu dữ liệu thô của một callback bị từ chối (vd sai số tiền) mà không đổi kết quả; attempt đã chốt thì giữ nguyên dữ liệu cũ.</summary>
+    public void RecordRawData(string rawData)
+    {
+        if (Status == PaymentTransactionStatus.Pending)
+            RawData = rawData;
+    }
+
+    private void Complete(
+        PaymentTransactionStatus result, string? providerTransactionNo, string responseCode, string? bankCode, DateTime? payDateUtc, string rawData)
+    {
+        if (Status != PaymentTransactionStatus.Pending)
+            throw new DomainException($"Giao dịch đã được xử lý (trạng thái {Status}).");
+        if (string.IsNullOrWhiteSpace(responseCode))
+            throw new DomainException("Thiếu mã phản hồi của cổng thanh toán.");
+
+        Status = result;
+        ProviderTransactionNo = Cut(providerTransactionNo, ProviderTransactionNoMaxLength);
+        ResponseCode = Cut(responseCode, ResponseCodeMaxLength);
+        BankCode = Cut(bankCode, BankCodeMaxLength);
+        PayDate = payDateUtc;
+        RawData = rawData;
+    }
+
+    private static string? Cut(string? value, int max) =>
+        string.IsNullOrEmpty(value) ? null : value.Length > max ? value[..max] : value;
 }
