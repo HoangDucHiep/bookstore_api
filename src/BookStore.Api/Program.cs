@@ -32,6 +32,7 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddSwaggerWithJwt();
 
 var app = builder.Build();
+app.WarnIfNoTrustedProxies();
 
 // Xử lý ForwardedHeaders đầu tiên để HTTPS redirection, log và rate limiter nhận đúng scheme/IP thật sau proxy.
 app.UseForwardedHeaders();
@@ -46,7 +47,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-else
+else if (app.Environment.IsProduction())
 {
     app.UseHsts();
     app.UseHttpsRedirection();
