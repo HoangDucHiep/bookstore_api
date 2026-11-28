@@ -30,6 +30,8 @@ builder.Services.AddOptions<OrderOptions>()
     .Bind(builder.Configuration.GetSection(OrderOptions.SectionName))
     .Validate(o => o.PendingExpiryMinutes is > 0 and <= OrderOptions.MaxPendingExpiryMinutes,
         $"Order:PendingExpiryMinutes phải từ 1 đến {OrderOptions.MaxPendingExpiryMinutes}.")
+    .Validate(o => o.ExpiryJobIntervalSeconds > 0 && o.ExpiryJobBatchSize is > 0 and <= OrderOptions.MaxExpiryJobBatchSize,
+        $"Order:ExpiryJobIntervalSeconds phải lớn hơn 0 và Order:ExpiryJobBatchSize phải từ 1 đến {OrderOptions.MaxExpiryJobBatchSize}.")
     .ValidateOnStart();
 builder.Services.AddAppAuthentication();
 builder.Services.AddAppForwardedHeaders(builder.Configuration);
