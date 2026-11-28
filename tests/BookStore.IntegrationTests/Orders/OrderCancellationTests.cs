@@ -1,8 +1,10 @@
 using System.Net;
+using BookStore.Application.Orders;
 using BookStore.Domain.Orders;
 using BookStore.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace BookStore.IntegrationTests.Orders;
 
@@ -280,5 +282,38 @@ public class OrderCancellationTests(PostgresFixture postgres) : OrderTransitionT
         (await AdminCancelAsync(customer.Token, order.Id)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         (await OrderInDbAsync(order.Id)).Status.Should().Be(OrderStatus.Processing);
+    }
+
+    private sealed class CapturingLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add((logLevel, formatter(state, exception)));
+    }
+
+    [Fact]
+    public async Task ReleaseCoupon_WhenUsedCountAlreadyZero_LogsDriftWarningWithIdsOnly()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin, stock: 5);
+        var coupon = await CreateCouponAsync(admin);
+        var customer = await NewCustomerAsync("a@example.com");
+        var order = await PlaceCodOrderAsync(customer, book.Id, 1, "SALE10");
+        await Db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "Coupons" SET "UsedCount" = 0 WHERE "Id" = {coupon.Id}""");
+        var logger = new CapturingLogger<OrderCompensationService>();
+        var tracked = await Db.Orders.SingleAsync(o => o.Id == order.Id);
+
+        await new OrderCompensationService(Db, logger).ReleaseCouponAsync(tracked, DateTime.UtcNow, CancellationToken.None);
+
+        (await UsedCountOfAsync(coupon.Id)).Should().Be(0);
+        (await CouponUsageCountAsync(order.Id)).Should().Be(0);
+        var warning = logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning).Subject;
+        warning.Message.Should().Contain(coupon.Id.ToString()).And.Contain(order.Id.ToString());
+        warning.Message.Should().NotContain("a@example.com");
     }
 }

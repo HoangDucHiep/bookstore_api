@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IWishlistService, WishlistService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IOrderCompensation, OrderCompensationService>();
         services.AddScoped<IOrderCancellationService, OrderCancellationService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
         return services;
