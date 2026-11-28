@@ -4,6 +4,7 @@ using BookStore.Api.Features.Auth;
 using BookStore.Api.Features.Coupons;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace BookStore.Api.Extensions;
@@ -16,14 +17,18 @@ public static class RateLimitingExtensions
     /// </summary>
     public static IServiceCollection AddAppRateLimiting(this IServiceCollection services, IConfiguration config)
     {
-        var authPermitLimit = config.GetValue("RateLimiting:AuthPermitLimit", 5);
-        var globalPermitLimit = config.GetValue("RateLimiting:GlobalPermitLimit", 100);
+        services.AddOptions<RateLimitingOptions>()
+            .Bind(config.GetSection(RateLimitingOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<RateLimitingOptions>, RateLimitingOptionsValidator>();
 
         services.AddSingleton<CouponLookupLimiter>();
         services.AddScoped<CouponLookupRateLimitFilter>();
 
-        services.AddRateLimiter(options =>
+        services.AddRateLimiter(_ => { });
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitingOptions>>((options, rateLimiting) =>
         {
+            var settings = rateLimiting.Value;
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, cancellationToken) =>
             {
@@ -54,7 +59,7 @@ public static class RateLimitingExtensions
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
             {
-                if (globalPermitLimit <= 0)
+                if (settings.GlobalLimiterDisabled)
                     return RateLimitPartition.GetNoLimiter("disabled");
 
                 var key = ResolveUserOrIpPartitionKey(httpContext);
@@ -62,21 +67,21 @@ public static class RateLimitingExtensions
                     key,
                     _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = globalPermitLimit,
+                        PermitLimit = settings.GlobalPermitLimit,
                         Window = TimeSpan.FromMinutes(1),
                     });
             });
 
             options.AddPolicy(RateLimitPolicies.Auth, httpContext =>
             {
-                if (authPermitLimit <= 0)
+                if (settings.AuthLimiterDisabled)
                     return RateLimitPartition.GetNoLimiter("disabled");
 
                 return RateLimitPartition.GetFixedWindowLimiter(
                     httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = authPermitLimit,
+                        PermitLimit = settings.AuthPermitLimit,
                         Window = TimeSpan.FromMinutes(1),
                     });
             });
