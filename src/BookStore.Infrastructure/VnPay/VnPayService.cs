@@ -15,4 +15,7 @@ public class VnPayService(IOptions<VnPayOptions> options) : IVnPayService
             throw new ServiceUnavailableException("Thanh toán VNPay hiện chưa được cấu hình.");
         return new VnPayLibrary(options.Value).CreatePaymentUrl(request);
     }
+
+    public bool VerifySignature(IEnumerable<KeyValuePair<string, string?>> parameters) =>
+        IsConfigured && new VnPayLibrary(options.Value).VerifySignature(parameters);
 }

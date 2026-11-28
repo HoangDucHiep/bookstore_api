@@ -200,4 +200,30 @@ public class Order
         }
         UpdatedAt = now;
     }
+
+    /// <summary>IPN thanh toán thành công khi đơn VNPay còn Pending: Pending → Processing, Unpaid → Paid.</summary>
+    public void MarkPaid(DateTime now)
+    {
+        if (PaymentMethod != PaymentMethod.VNPay)
+            throw new DomainException("Chỉ đơn VNPay mới được xác nhận thanh toán qua IPN.");
+        if (Status != OrderStatus.Pending || PaymentStatus != PaymentStatus.Unpaid)
+            throw new DomainException($"Không thể xác nhận thanh toán cho đơn {Status}/{PaymentStatus}.");
+        Status = OrderStatus.Processing;
+        PaymentStatus = PaymentStatus.Paid;
+        PaidAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Thanh toán đến muộn (ADR 0001): tiền đã vào nhưng đơn đã Expired hoặc Cancelled. Giữ nguyên trạng thái đơn (không hồi sinh, không đụng kho),
+    /// chỉ ghi PaymentStatus = Paid để admin thấy khoản cần hoàn tiền thủ công. Revenue loại các đơn này (RevenueRules).
+    /// </summary>
+    public void RecordLatePayment(DateTime now)
+    {
+        if (Status is not (OrderStatus.Expired or OrderStatus.Cancelled) || PaymentStatus != PaymentStatus.Unpaid)
+            throw new DomainException($"Không phải thanh toán đến muộn (đơn {Status}/{PaymentStatus}).");
+        PaymentStatus = PaymentStatus.Paid;
+        PaidAt = now;
+        UpdatedAt = now;
+    }
 }

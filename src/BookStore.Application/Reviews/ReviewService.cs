@@ -165,15 +165,6 @@ public class ReviewService(
     private Guid RequireUserId() => currentUser.UserId ?? throw new UnauthorizedException("Chưa đăng nhập.");
 
     // AverageRating/ReviewCount đã đổi nên cache sách phải đọc lại; lỗi cache không được làm hỏng review đã commit (cache tự hết hạn theo TTL).
-    private void InvalidateBookCache()
-    {
-        try
-        {
-            catalogCache.Invalidate(CatalogCacheRegion.Books);
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Không invalidate được cache sách sau khi ghi review.");
-        }
-    }
+    private void InvalidateBookCache() =>
+        catalogCache.InvalidateBooksBestEffort(logger, "sau khi ghi review");
 }
