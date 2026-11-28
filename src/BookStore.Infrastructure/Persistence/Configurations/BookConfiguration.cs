@@ -18,6 +18,8 @@ public class BookConfiguration : IEntityTypeConfiguration<Book>
         builder.Property(b => b.DiscountPrice).HasPrecision(18, 0);
         builder.Property(b => b.AverageRating).HasPrecision(3, 2);
         builder.Ignore(b => b.SellingPrice);
+        // xmin đổi mỗi lần dòng bị ghi (kể cả khi checkout trừ kho bằng SQL), nên PUT Book giữ bản cũ sẽ bị từ chối thay vì ghi đè Stock.
+        builder.Property<uint>("xmin").IsRowVersion();
 
         builder.HasIndex(b => b.Slug).IsUnique();
         // ISBN chỉ duy nhất giữa các sách chưa xóa để có thể tạo lại sách sau khi xóa mềm.

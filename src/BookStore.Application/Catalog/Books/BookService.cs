@@ -263,6 +263,11 @@ public class BookService(IAppDbContext db, IClock clock, ICatalogCache cache) : 
         {
             await db.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Sách vừa bị ghi bởi yêu cầu khác (vd checkout trừ kho); ghi đè Stock cũ sẽ làm mất lượt trừ đó.
+            throw new ConflictException("Sách vừa được thay đổi bởi một yêu cầu khác, vui lòng tải lại và thử lại.");
+        }
         catch (DbUpdateException ex) when (CatalogDbErrors.IsUniqueViolation(ex))
         {
             throw new ConflictException("Slug hoặc ISBN của sách đã tồn tại.");
