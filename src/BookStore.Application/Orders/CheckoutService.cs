@@ -81,6 +81,10 @@ public class CheckoutService(
 
         var totals = OrderPricing.Calculate(subtotal, discount, shippingOptions.Value);
 
+        // VNPay không nhận 0 đồng. Ném lỗi ở đây (trong transaction, trước khi ghi đơn) làm rollback cả việc trừ kho và tăng lượt coupon vừa làm.
+        if (paymentMethod == PaymentMethod.VNPay && totals.Total <= 0)
+            throw new BusinessRuleException("Đơn hàng có tổng tiền 0 đồng không thể thanh toán qua VNPay, vui lòng chọn thanh toán khi nhận hàng (COD).");
+
         // 6. Dựng đơn, xóa giỏ và đọc user trước; mã đơn chưa có.
         // ExpiresAt chốt một lần ở đây và không đổi khi khách thanh toán lại (PRD).
         var order = paymentMethod == PaymentMethod.VNPay
