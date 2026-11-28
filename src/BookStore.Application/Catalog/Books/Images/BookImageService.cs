@@ -36,8 +36,10 @@ public class BookImageService(
         string? thumbnailUrl = null;
         try
         {
-            url = await storage.SaveAsync($"books/{name}.webp", new MemoryStream(processed.Main), "image/webp", cancellationToken);
-            thumbnailUrl = await storage.SaveAsync($"books/{name}-thumb.webp", new MemoryStream(processed.Thumbnail), "image/webp", cancellationToken);
+            await using (var main = new MemoryStream(processed.Main))
+                url = await storage.SaveAsync($"books/{name}.webp", main, "image/webp", cancellationToken);
+            await using (var thumbnail = new MemoryStream(processed.Thumbnail))
+                thumbnailUrl = await storage.SaveAsync($"books/{name}-thumb.webp", thumbnail, "image/webp", cancellationToken);
             var image = BookImage.Create(
                 bookId, url, thumbnailUrl,
                 sortOrder: existing.Count == 0 ? 0 : existing.Max() + 1,
@@ -54,6 +56,17 @@ public class BookImageService(
             await DeleteFilesBestEffortAsync(url, thumbnailUrl);
             throw;
         }
+    }
+
+    public async Task<IReadOnlyList<BookImageResponse>> ListAsync(Guid bookId, CancellationToken cancellationToken)
+    {
+        if (!await db.Books.AnyAsync(b => b.Id == bookId, cancellationToken))
+            throw new NotFoundException("Không tìm thấy sách.");
+
+        return await db.BookImages.AsNoTracking().Where(i => i.BookId == bookId)
+            .OrderBy(i => i.SortOrder).ThenBy(i => i.CreatedAt).ThenBy(i => i.Id)
+            .Select(i => new BookImageResponse(i.Id, i.Url, i.ThumbnailUrl, i.IsPrimary, i.SortOrder))
+            .ToListAsync(cancellationToken);
     }
 
     public Task<IReadOnlyList<BookImageResponse>> SetPrimaryAsync(Guid bookId, Guid imageId, CancellationToken cancellationToken) =>

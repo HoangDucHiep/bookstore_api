@@ -53,4 +53,34 @@ public class ImageSharpProcessorTests
 
         await act.Should().ThrowAsync<ValidationException>();
     }
+
+    [Fact]
+    public async Task ProcessAsync_ImageOverSixteenMegapixels_IsRejected()
+    {
+        var huge = TestImages.Png(5000, 3400);
+
+        var act = () => _processor.ProcessAsync(huge, CancellationToken.None);
+
+        await act.Should().ThrowAsync<ValidationException>();
+    }
+
+    [Fact]
+    public async Task ProcessAsync_AnimatedImage_IsRejected()
+    {
+        var animated = TestImages.AnimatedWebp();
+
+        var act = () => _processor.ProcessAsync(animated, CancellationToken.None);
+
+        await act.Should().ThrowAsync<ValidationException>();
+    }
+
+    [Fact]
+    public async Task ProcessAsync_ManyConcurrentCalls_AllCompleteThroughTheGate()
+    {
+        var png = TestImages.Png(800, 600);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => _processor.ProcessAsync(png, CancellationToken.None)));
+
+        results.Should().HaveCount(8);
+    }
 }

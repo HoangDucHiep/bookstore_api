@@ -10,7 +10,17 @@ namespace BookStore.Api.Features.Catalog;
 public class AdminBookImagesController(IBookImageService imageService) : ControllerBase
 {
     // Chặn body quá lớn từ sớm (5 MB cho ảnh + dư cho phần multipart); giới hạn 5 MB chính xác nằm ở service.
+    private const string ListRouteName = "ListAdminBookImages";
     private const long MaxRequestBytes = 6 * 1024 * 1024;
+
+    /// <summary>Danh sách ảnh của sách theo thứ tự hiển thị.</summary>
+    [HttpGet(Name = ListRouteName)]
+    [ProducesResponseType<IReadOnlyList<BookImageResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ListAsync(Guid bookId, CancellationToken cancellationToken) =>
+        Ok(await imageService.ListAsync(bookId, cancellationToken));
 
     /// <summary>Tải ảnh lên cho sách (jpg/png/webp, tối đa 5 MB, tối đa 6 ảnh/sách); ảnh đầu tiên tự thành ảnh chính.</summary>
     [HttpPost]
@@ -28,7 +38,7 @@ public class AdminBookImagesController(IBookImageService imageService) : Control
     {
         await using var stream = file.OpenReadStream();
         var created = await imageService.UploadAsync(bookId, stream, cancellationToken);
-        return Created($"/api/v1/admin/books/{bookId}", created);
+        return CreatedAtRoute(ListRouteName, new { bookId }, created);
     }
 
     /// <summary>Đặt một ảnh làm ảnh chính của sách (luôn đúng một ảnh chính).</summary>
