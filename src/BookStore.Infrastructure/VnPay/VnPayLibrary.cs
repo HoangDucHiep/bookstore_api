@@ -100,14 +100,6 @@ public sealed class VnPayLibrary(VnPayOptions options)
     private bool Matches(SortedDictionary<string, string> sorted, byte[] receivedLowerHex) =>
         CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Sign(BuildSignData(sorted))), receivedLowerHex);
 
-    /// <summary>Đọc ngày giờ VNPay (yyyyMMddHHmmss, giờ Việt Nam) về UTC; sai định dạng hoặc rỗng thì trả null.</summary>
-    public static DateTime? TryParseVietnamTime(string? value)
-    {
-        if (!DateTime.TryParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
-            return null;
-        return DateTime.SpecifyKind(local - VietnamOffset, DateTimeKind.Utc);
-    }
-
     /// <summary>VND nguyên × 100, dạng số nguyên không dấu phân cách (tài liệu: Numeric, tối đa 12 chữ số). Không dùng số thực.</summary>
     public static string ToVnPayAmount(decimal amountVnd)
     {

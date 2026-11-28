@@ -51,16 +51,4 @@ public class VnPayLibraryCallbackTests
     [Fact]
     public void Encode_TildeAndPunctuation_FollowsPhpUrlencode() =>
         VnPayLibrary.Encode("a~b!c*d(e)f g").Should().Be("a%7Eb%21c%2Ad%28e%29f+g");
-
-    [Fact]
-    public void TryParseVietnamTime_ValidDate_ReturnsUtc() =>
-        VnPayLibrary.TryParseVietnamTime("20210801153333").Should().Be(new DateTime(2021, 8, 1, 8, 33, 33, DateTimeKind.Utc));
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("2021-08-01")]
-    [InlineData("20211301153333")]
-    public void TryParseVietnamTime_Invalid_ReturnsNull(string? value) =>
-        VnPayLibrary.TryParseVietnamTime(value).Should().BeNull();
 }
