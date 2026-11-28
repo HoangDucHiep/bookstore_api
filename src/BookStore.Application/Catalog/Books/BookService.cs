@@ -59,7 +59,9 @@ public class BookService(IAppDbContext db, IClock clock) : IBookService
             books = books.Where(b => (b.DiscountPrice ?? b.Price) <= maxPrice);
 
         if (query.InStock is { } inStock)
-            books = inStock ? books.Where(b => b.Stock > 0) : books.Where(b => b.Stock == 0);
+            books = inStock
+                ? books.Where(b => b.Stock > 0 && !b.IsDiscontinued)
+                : books.Where(b => b.Stock == 0 || b.IsDiscontinued);
 
         if (query.MinRating is { } minRating)
             books = books.Where(b => b.AverageRating >= minRating);
