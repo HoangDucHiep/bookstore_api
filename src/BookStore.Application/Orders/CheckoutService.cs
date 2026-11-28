@@ -73,20 +73,26 @@ public class CheckoutService(
 
         var totals = OrderPricing.Calculate(subtotal, discount, shippingOptions.Value);
 
-        // 6-7. Bộ đếm giữ khóa tới commit nên đặt cuối cùng để khóa ngắn nhất.
-        var orderNumber = await NextOrderNumberAsync(now, cancellationToken);
+        // 6. Dựng đơn, xóa giỏ và đọc user trước; mã đơn chưa có.
         var order = Order.PlaceCod(
-            orderNumber, userId, lines, totals.Discount, totals.ShippingFee,
+            userId, lines, totals.Discount, totals.ShippingFee,
             coupon?.Id, coupon?.Code, address, request.Note, now);
         db.Orders.Add(order);
 
         if (coupon is not null)
             db.CouponUsages.Add(CouponUsage.Create(coupon.Id, userId, order.Id, totals.Discount, now));
 
-        // 8. Xóa giỏ, ghi email vào outbox, rồi commit tất cả cùng lúc.
         await db.CartItems.Where(i => i.CartId == cart.Id).ExecuteDeleteAsync(cancellationToken);
         cart.Touch(now);
-        await EnqueueConfirmationEmailAsync(userId, order, cancellationToken);
+        var user = await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new UserContact(u.Email, u.FullName))
+            .SingleAsync(cancellationToken);
+
+        // 7. Bộ đếm là câu SQL cuối cùng trước SaveChanges + commit, vì khóa dòng của ngày giữ tới commit
+        // và mọi checkout cùng ngày xếp hàng ở đây; phần còn lại chỉ là một lượt SaveChanges.
+        order.AssignOrderNumber(await NextOrderNumberAsync(now, cancellationToken));
+        EnqueueConfirmationEmail(user, order);
 
         await db.SaveChangesAsync(cancellationToken);
         // Không truyền token khi commit: hủy request đúng lúc này không được để lại trạng thái commit mập mờ.
@@ -168,7 +174,7 @@ public class CheckoutService(
         if (!evaluation.IsValid)
             throw new CheckoutCouponRejectedException(evaluation.Reason!, evaluation.Message!);
 
-        // Tăng nguyên tử có điều kiện: người khác có thể vừa lấy lượt cuối giữa lúc đọc ở trên và lúc này.
+        // Vẫn tăng nguyên tử có điều kiện (AGENTS 5.2) làm chốt chặn cuối cho UsageLimit, dù dòng đã bị khóa.
         var incremented = await db.Coupons
             .Where(c => c.Id == coupon.Id && (c.UsageLimit == null || c.UsedCount < c.UsageLimit))
             .ExecuteUpdateAsync(s => s
@@ -181,7 +187,7 @@ public class CheckoutService(
         return (coupon, evaluation.Discount);
     }
 
-    /// <summary>Upsert nguyên tử: dòng của ngày bị khóa tới commit nên hai checkout không bao giờ nhận cùng số, và rollback không để lại lỗ hổng.</summary>
+    /// <summary>Upsert nguyên tử: dòng của ngày bị khóa tới commit nên hai checkout không bao giờ nhận cùng số, và rollback không để lại lỗ hổng. Chỉ gọi ở bước cuối.</summary>
     private async Task<string> NextOrderNumberAsync(DateTime now, CancellationToken cancellationToken)
     {
         var date = OrderNumberFormat.VietnamDate(now);
@@ -193,13 +199,10 @@ public class CheckoutService(
         return OrderNumberFormat.Format(date, sequence.Single());
     }
 
-    private async Task EnqueueConfirmationEmailAsync(Guid userId, Order order, CancellationToken cancellationToken)
-    {
-        var user = await db.Users.AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => new { u.Email, u.FullName })
-            .SingleAsync(cancellationToken);
+    private sealed record UserContact(string Email, string FullName);
 
+    private void EnqueueConfirmationEmail(UserContact user, Order order)
+    {
         emailOutbox.Enqueue(
             user.Email,
             $"BookStore - Đặt hàng thành công {order.OrderNumber}",

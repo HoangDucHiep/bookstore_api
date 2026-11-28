@@ -117,6 +117,7 @@ public class CheckoutConcurrencyTests(PostgresFixture postgres) : CheckoutTestBa
         var numbers = await Db.Orders.AsNoTracking().Select(o => o.OrderNumber).ToListAsync();
         numbers.Should().HaveCount(20).And.OnlyHaveUniqueItems();
         numbers.Select(n => int.Parse(n[^4..])).Order().Should().Equal(Enumerable.Range(1, 20));
+        (await Db.OrderNumberCounters.AsNoTracking().SingleAsync()).LastValue.Should().Be(20); // không lỗ hổng, không số bị bỏ phí
         (await StockOfAsync(book.Id)).Should().Be(80);
     }
 }
