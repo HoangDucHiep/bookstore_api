@@ -33,7 +33,9 @@ public static class CorsExtensions
             policy.WithOrigins(origins)
                 .AllowAnyHeader()
                 .AllowAnyMethod()
-                .AllowCredentials();
+                .AllowCredentials()
+                // Trình duyệt chỉ đọc được các header này từ response cross-origin nếu được expose.
+                .WithExposedHeaders("X-Correlation-Id", "Retry-After", "Location");
         }));
 
         return services;

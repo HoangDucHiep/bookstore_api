@@ -23,6 +23,20 @@ public class CorsTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task AllowedOrigin_ActualRequest_ExposesHeadersNeededByBrowserClients()
+    {
+        await using var factory = new BookStoreApiFactory(postgres.ConnectionString, "Development");
+        using var client = factory.CreateClient();
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/books");
+        request.Headers.Add("Origin", "http://localhost:3000");
+
+        var response = await client.SendAsync(request);
+
+        var exposed = string.Join(",", response.Headers.GetValues("Access-Control-Expose-Headers"));
+        exposed.Should().Contain("X-Correlation-Id").And.Contain("Retry-After").And.Contain("Location");
+    }
+
+    [Fact]
     public async Task Development_ConfiguredOrigins_AllowsConfiguredAndRejectsDefault()
     {
         await using var factory = new BookStoreApiFactory(postgres.ConnectionString, "Development")
