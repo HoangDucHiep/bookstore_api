@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using BookStore.Application.Catalog.Books;
 using BookStore.Application.Reviews;
 using BookStore.IntegrationTests.Infrastructure;
@@ -150,6 +151,59 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
         responses.Count(r => r.StatusCode == HttpStatusCode.Conflict).Should().Be(5);
         (await ReviewRowsAsync(book.Id)).Should().Be(1);
         (await BookRatingInDbAsync(book.Id)).Should().Be(await FreshAggregateAsync(book.Id));
+    }
+
+    // ---- Read mine ----
+
+    [Fact]
+    public async Task GetMine_ReturnsOwnReview_AndLocationOfCreateResolvesToIt()
+    {
+        var (_, book, buyer) = await ArrangeVerifiedBuyerAsync();
+        var created = await PostReviewAsync(buyer.Token, book.Id, 4, "Hay");
+        var review = await ReadReviewAsync(created);
+
+        var response = await SendAsync(HttpMethod.Get, created.Headers.Location!.ToString(), buyer.Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var mine = (await response.Content.ReadFromJsonAsync<MyReviewResponse>())!;
+        mine.Id.Should().Be(review.Id);
+        mine.Rating.Should().Be(4);
+        mine.IsHidden.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetMine_HiddenReview_IsReturnedWithIsHiddenFlag()
+    {
+        var (_, book, buyer) = await ArrangeVerifiedBuyerAsync();
+        var review = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 2));
+        await HideInDbAsync(review.Id);
+
+        var response = await GetMineAsync(buyer.Token, book.Id);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<MyReviewResponse>())!.IsHidden.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetMine_NoReviewOrOtherUsersReview_IsNotFound_AndUnauthenticatedIs401()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin);
+        var buyers = await NewVerifiedBuyersAsync(admin, book.Id, 2);
+        await ReadReviewAsync(await PostReviewAsync(buyers[0].Token, book.Id, 5));
+
+        (await GetMineAsync(buyers[1].Token, book.Id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await GetMineAsync(null, book.Id)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task GetMine_BookSoftDeleted_IsNotFound()
+    {
+        var (admin, book, buyer) = await ArrangeVerifiedBuyerAsync();
+        await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id));
+        await SendAsync(HttpMethod.Delete, $"/api/v1/admin/books/{book.Id}", admin);
+
+        (await GetMineAsync(buyer.Token, book.Id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     // ---- Edit / delete mine ----

@@ -25,6 +25,9 @@ public abstract class ReviewTestBase(PostgresFixture postgres) : OrderTransition
     protected Task<HttpResponseMessage> DeleteReviewAsync(string? token, Guid bookId) =>
         SendAsync(HttpMethod.Delete, MineUrl(bookId), token);
 
+    protected Task<HttpResponseMessage> GetMineAsync(string? token, Guid bookId) =>
+        SendAsync(HttpMethod.Get, MineUrl(bookId), token);
+
     protected Task<HttpResponseMessage> ListReviewsAsync(Guid bookId, string query = "") =>
         SendAsync(HttpMethod.Get, ReviewsUrl(bookId) + query);
 
