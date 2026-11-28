@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookStore.Application.Catalog.Publishers;
 
-public class PublisherService(IAppDbContext db, IClock clock) : IPublisherService
+public class PublisherService(IAppDbContext db, IClock clock, ICatalogCache cache) : IPublisherService
 {
     public Task<PagedResult<PublisherResponse>> ListAsync(CatalogListQuery query, CancellationToken cancellationToken)
     {
@@ -51,6 +51,7 @@ public class PublisherService(IAppDbContext db, IClock clock) : IPublisherServic
 
         publisher.Update(name, clock.UtcNow);
         await SaveWithConflictHandlingAsync(cancellationToken);
+        cache.Invalidate(CatalogCacheRegion.Books);
         return ToResponse(publisher);
     }
 
@@ -68,6 +69,7 @@ public class PublisherService(IAppDbContext db, IClock clock) : IPublisherServic
         {
             throw new ConflictException("Không thể xóa nhà xuất bản đang được sử dụng.");
         }
+        cache.Invalidate(CatalogCacheRegion.Books);
     }
 
     private async Task EnsureUniqueNameAsync(Guid? excludeId, string name, CancellationToken cancellationToken)
