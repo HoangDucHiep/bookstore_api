@@ -17,6 +17,7 @@ public record OrderResponse(
     OrderAddressResponse ShippingAddress,
     string? Note,
     IReadOnlyList<OrderItemResponse> Items,
+    DateTime? ExpiresAt,
     DateTime CreatedAt)
 {
     public static OrderResponse From(Order o) => new(
@@ -25,5 +26,5 @@ public record OrderResponse(
         new OrderAddressResponse(o.ReceiverName, o.ReceiverPhone, o.Province, o.District, o.Ward, o.Street),
         o.Note,
         o.Items.Select(i => new OrderItemResponse(i.BookId, i.BookTitleSnapshot, i.UnitPrice, i.Quantity, i.LineTotal)).ToList(),
-        o.CreatedAt);
+        o.ExpiresAt, o.CreatedAt);
 }
