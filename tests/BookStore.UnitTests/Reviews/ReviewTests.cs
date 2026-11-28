@@ -105,4 +105,16 @@ public class ReviewTests
         var act = () => NewReview().Edit(9, null, Now);
         act.Should().Throw<DomainException>();
     }
+
+    [Fact]
+    public void EnsureCanDelete_Hidden_Throws_AndVisibleIsAllowed()
+    {
+        var review = NewReview();
+        review.EnsureCanDelete();
+
+        review.SetHidden(true, Now);
+
+        var act = review.EnsureCanDelete;
+        act.Should().Throw<DomainException>();
+    }
 }

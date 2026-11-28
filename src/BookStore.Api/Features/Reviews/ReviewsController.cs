@@ -42,12 +42,13 @@ public class ReviewsController(IReviewService reviewService) : ControllerBase
     public async Task<IActionResult> UpdateMineAsync(Guid bookId, ReviewRequest request, CancellationToken cancellationToken) =>
         Ok(await reviewService.UpdateMineAsync(bookId, request, cancellationToken));
 
-    /// <summary>Xóa cứng review của tôi cho sách (kể cả khi đang bị ẩn); sau đó có thể viết review mới.</summary>
+    /// <summary>Xóa cứng review của tôi cho sách (review đang bị ẩn không xóa được); sau đó có thể viết review mới.</summary>
     [HttpDelete("mine")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> DeleteMineAsync(Guid bookId, CancellationToken cancellationToken)
     {
         await reviewService.DeleteMineAsync(bookId, cancellationToken);
