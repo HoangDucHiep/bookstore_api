@@ -21,6 +21,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplication();
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
 builder.Services.AddAppAuthentication();
+builder.Services.AddAppForwardedHeaders(builder.Configuration);
+builder.Services.AddAppCors(builder.Configuration, builder.Environment);
 builder.Services.AddAppRateLimiting(builder.Configuration);
 builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>());
 builder.Services.AddProblemDetails(options =>
@@ -30,8 +32,12 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddSwaggerWithJwt();
 
 var app = builder.Build();
+app.WarnIfNoTrustedProxies();
 
+// Xử lý ForwardedHeaders đầu tiên để HTTPS redirection, log và rate limiter nhận đúng scheme/IP thật sau proxy.
+app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -41,11 +47,13 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-else
+else if (app.Environment.IsProduction())
 {
     app.UseHsts();
     app.UseHttpsRedirection();
 }
+
+app.UseCors();
 
 // Phục vụ ảnh đã upload (chỉ khi storage là Local); cloud storage có URL riêng nên không cần.
 if (app.Services.GetService<LocalFileStorage>() is { } localStorage)
@@ -66,8 +74,9 @@ if (app.Services.GetService<LocalFileStorage>() is { } localStorage)
     });
 }
 
-app.UseRateLimiter();
+// Đặt UseAuthentication trước UseRateLimiter để global limiter phân nhóm được theo user id khi đã đăng nhập.
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

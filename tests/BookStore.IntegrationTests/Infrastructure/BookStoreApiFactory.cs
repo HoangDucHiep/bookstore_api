@@ -15,6 +15,7 @@ public class BookStoreApiFactory(string connectionString, string environment = "
         builder.UseSetting("Jwt:Issuer", "bookstore-tests");
         builder.UseSetting("Jwt:Audience", "bookstore-tests");
         builder.UseSetting("Jwt:Secret", "test-only-secret-key-at-least-32-characters-long");
+        builder.UseSetting("RateLimiting:GlobalPermitLimit", "10000");
         // Test-only controller để ép API ném từng loại exception.
         builder.ConfigureServices(services =>
             services.AddControllers().AddApplicationPart(typeof(BookStoreApiFactory).Assembly));
