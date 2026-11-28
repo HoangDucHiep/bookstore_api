@@ -1,4 +1,5 @@
 using BookStore.Domain.Catalog;
+using BookStore.Domain.Shopping;
 using BookStore.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -17,6 +18,8 @@ public interface IAppDbContext
     DbSet<Publisher> Publishers { get; }
     DbSet<Book> Books { get; }
     DbSet<BookImage> BookImages { get; }
+    DbSet<Cart> Carts { get; }
+    DbSet<CartItem> CartItems { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 

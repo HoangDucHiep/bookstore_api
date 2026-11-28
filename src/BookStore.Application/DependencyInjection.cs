@@ -1,5 +1,6 @@
 using BookStore.Application.Addresses;
 using BookStore.Application.Auth;
+using BookStore.Application.Carts;
 using BookStore.Application.Catalog.Authors;
 using BookStore.Application.Catalog.Books;
 using BookStore.Application.Catalog.Books.Images;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IPublisherService, PublisherService>();
         services.AddScoped<IBookService, BookService>();
         services.AddScoped<IBookImageService, BookImageService>();
+        services.AddScoped<ICartService, CartService>();
         return services;
     }
 }
