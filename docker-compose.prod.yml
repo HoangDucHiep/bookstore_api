@@ -1,0 +1,91 @@
+# Compose cho một máy chủ (vd AWS EC2). Chạy: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# Chỉ Caddy mở cổng ra ngoài (80/443); api và db chỉ nằm trong mạng nội bộ của compose.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD}
+      POSTGRES_DB: bookstore
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bookstore"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      secrets:
+        - sixlabors
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Demo = cho phép seed dữ liệu mẫu và auto-migrate, nhưng không ép HTTPS redirection (Caddy đã lo HTTPS).
+      ASPNETCORE_ENVIRONMENT: Demo
+      PORT: 8080
+      ConnectionStrings__Default: Host=db;Port=5432;Database=bookstore;Username=postgres;Password=${POSTGRES_PASSWORD}
+      Database__AutoMigrate: "true"
+      Swagger__Enabled: "true"
+      # Caddy nằm trong mạng bridge của Docker (172.16.0.0/12); chỉ tin header chuyển tiếp từ dải này.
+      ForwardedHeaders__KnownNetworks: 172.16.0.0/12
+      Cors__AllowedOrigins: ${Cors__AllowedOrigins:-}
+      Jwt__Issuer: ${Jwt__Issuer:-BookStore.Api}
+      Jwt__Audience: ${Jwt__Audience:-BookStore.Client}
+      Jwt__Secret: ${Jwt__Secret:?Thiếu Jwt__Secret}
+      Admin__Email: ${Admin__Email:?Thiếu Admin__Email}
+      Admin__Password: ${Admin__Password:?Thiếu Admin__Password}
+      DemoSeed__Enabled: ${DemoSeed__Enabled:-true}
+      DemoSeed__CustomerEmail: ${DemoSeed__CustomerEmail:-}
+      DemoSeed__CustomerPassword: ${DemoSeed__CustomerPassword:-}
+      Email__Provider: ${Email__Provider:-Resend}
+      Email__From: ${Email__From:?Thiếu Email__From}
+      Resend__ApiKey: ${Resend__ApiKey:?Thiếu Resend__ApiKey}
+      Storage__Provider: Local
+      Storage__Local__Path: /app/uploads
+      Auth__ConfirmEmailUrl: ${Auth__ConfirmEmailUrl:-http://localhost:3000/confirm-email}
+      Auth__ResetPasswordUrl: ${Auth__ResetPasswordUrl:-http://localhost:3000/reset-password}
+      VnPay__TmnCode: ${VnPay__TmnCode:-}
+      VnPay__HashSecret: ${VnPay__HashSecret:-}
+      VnPay__BaseUrl: ${VnPay__BaseUrl:-}
+      VnPay__ReturnUrl: https://${DOMAIN}/api/v1/payments/vnpay/return
+      VnPay__IpnUrl: https://${DOMAIN}/api/v1/payments/vnpay/ipn
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Thiếu DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+secrets:
+  sixlabors:
+    environment: SixLaborsLicenseKey
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:
