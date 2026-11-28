@@ -265,8 +265,8 @@ public class BookService(IAppDbContext db, IClock clock, ICatalogCache cache) : 
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Sách vừa bị ghi bởi yêu cầu khác (vd checkout trừ kho); ghi đè Stock cũ sẽ làm mất lượt trừ đó.
-            throw new ConflictException("Sách vừa được thay đổi bởi một yêu cầu khác, vui lòng tải lại và thử lại.");
+            // Sách vừa bị ghi bởi yêu cầu khác (checkout trừ kho, hủy đơn trả kho, hoặc điểm đánh giá vừa đổi); ghi đè bản cũ sẽ làm mất thay đổi đó.
+            throw new ConflictException("Sách vừa được thay đổi (tồn kho, điểm đánh giá hoặc do một yêu cầu khác). Vui lòng tải lại sách rồi thử lại.");
         }
         catch (DbUpdateException ex) when (CatalogDbErrors.IsUniqueViolation(ex))
         {
