@@ -1,3 +1,4 @@
+using System.Data;
 using BookStore.Application.Catalog;
 using BookStore.Application.Common.Exceptions;
 using BookStore.Application.Common.Interfaces;
@@ -24,6 +25,11 @@ public class ReviewService(
 {
     public async Task<BookReviewsResponse> ListAsync(Guid bookId, ReviewListQuery query, CancellationToken cancellationToken)
     {
+        // Ba lần đọc (sách tồn tại, summary, trang review) phải cùng một ảnh chụp dữ liệu: REPEATABLE READ cho PostgreSQL
+        // đọc mọi truy vấn từ snapshot lấy ở câu đầu tiên, nên tổng số, phân bố, trung bình và các dòng không lệch nhau
+        // khi có review được ghi song song. Giao dịch chỉ đọc nên không khóa và không bao giờ gây lỗi tuần tự hóa.
+        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+
         if (!await db.Books.AsNoTracking().AnyAsync(b => b.Id == bookId, cancellationToken))
             throw new NotFoundException("Không tìm thấy sách.");
 
