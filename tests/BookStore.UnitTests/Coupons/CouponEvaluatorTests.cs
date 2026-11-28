@@ -103,6 +103,16 @@ public class CouponEvaluatorTests
     }
 
     [Fact]
+    public void Evaluate_ZeroSubtotal_ReturnsEmptyCart()
+    {
+        var result = Evaluate(NewCoupon(), subtotal: 0);
+
+        result.IsValid.Should().BeFalse();
+        result.Reason.Should().Be(CouponRejectionReasons.EmptyCart);
+        result.Message.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
     public void Evaluate_MultipleProblems_ReportsInactiveFirst()
     {
         _clock.UtcNow = End.AddDays(1);

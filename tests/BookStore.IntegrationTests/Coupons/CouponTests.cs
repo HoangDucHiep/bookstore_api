@@ -392,17 +392,21 @@ public class CouponTests(PostgresFixture postgres) : CatalogApiTestBase(postgres
     }
 
     [Fact]
-    public async Task Validate_WithEmptyCart_UsesZeroSubtotal()
+    public async Task Validate_WithEmptyCart_ReturnsEmptyCartReason()
     {
         var admin = await LoginAsAdminAsync();
         var customer = await SignUpCustomerAsync();
         await CreateCouponAsync(admin, Request(code: "MIN", minOrder: 50_000));
         await CreateCouponAsync(admin, Request(code: "NOMIN"));
 
-        (await ValidateAsync(customer, "MIN")).Reason.Should().Be(CouponRejectionReasons.BelowMinOrderAmount);
-        var noMin = await ValidateAsync(customer, "NOMIN");
-        noMin.IsValid.Should().BeTrue();
-        noMin.Discount.Should().Be(0);
+        foreach (var code in new[] { "MIN", "NOMIN" })
+        {
+            var preview = await ValidateAsync(customer, code);
+            preview.IsValid.Should().BeFalse();
+            preview.Reason.Should().Be(CouponRejectionReasons.EmptyCart);
+            preview.Message.Should().NotBeNullOrWhiteSpace();
+            preview.Discount.Should().Be(0);
+        }
     }
 
     [Fact]
@@ -471,6 +475,23 @@ public class CouponTests(PostgresFixture postgres) : CatalogApiTestBase(postgres
         cart.Subtotal.Should().Be(100_000);
         cart.CouponPreview!.Reason.Should().Be(CouponRejectionReasons.BelowMinOrderAmount);
         cart.CouponPreview.Discount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetCart_AllItemsInvalid_PreviewReturnsEmptyCart()
+    {
+        var admin = await LoginAsAdminAsync();
+        var customer = await SignUpCustomerAsync();
+        await CreateCouponAsync(admin, Request(code: "SALE10"));
+        var books = await FillCartAsync(admin, customer, (100_000, 1));
+        await Db.Books.Where(b => b.Id == books[0]).ExecuteUpdateAsync(s => s.SetProperty(b => b.IsDiscontinued, true));
+
+        var cart = (await (await SendAsync(HttpMethod.Get, $"{CartUrl}?couponCode=SALE10", customer))
+            .Content.ReadFromJsonAsync<CartResponse>())!;
+
+        cart.Subtotal.Should().Be(0);
+        cart.CouponPreview!.IsValid.Should().BeFalse();
+        cart.CouponPreview.Reason.Should().Be(CouponRejectionReasons.EmptyCart);
     }
 
     [Fact]
