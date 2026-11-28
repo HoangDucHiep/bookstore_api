@@ -5,6 +5,7 @@ using BookStore.Application.Catalog;
 using BookStore.Application.Payments;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Infrastructure.Auth;
+using BookStore.Infrastructure.BackgroundServices;
 using BookStore.Infrastructure.Caching;
 using BookStore.Infrastructure.Common;
 using BookStore.Infrastructure.Email;
@@ -39,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IEmailOutbox, EmailOutboxService>();
         services.AddScoped<IEmailOutboxProcessor, EmailOutboxProcessor>();
         services.AddHostedService<EmailOutboxWorker>();
+        services.AddHostedService<ExpireOrdersWorker>();
         services.AddOptions<JwtOptions>().Bind(config.GetSection(JwtOptions.SectionName)).ValidateOnStart();
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
         services.AddSingleton<ITokenService, JwtTokenService>();
