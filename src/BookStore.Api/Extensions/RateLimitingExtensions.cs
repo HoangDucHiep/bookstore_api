@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.Threading.RateLimiting;
 using BookStore.Api.Features.Auth;
 using BookStore.Api.Features.Coupons;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -30,32 +28,7 @@ public static class RateLimitingExtensions
         {
             var settings = rateLimiting.Value;
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.OnRejected = async (context, cancellationToken) =>
-            {
-                var httpContext = context.HttpContext;
-                httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-
-                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-                {
-                    var seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
-                    httpContext.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
-                }
-
-                var problemDetailsService = httpContext.RequestServices.GetService<IProblemDetailsService>();
-                if (problemDetailsService is not null)
-                {
-                    await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
-                    {
-                        HttpContext = httpContext,
-                        ProblemDetails = new ProblemDetails
-                        {
-                            Status = StatusCodes.Status429TooManyRequests,
-                            Title = "Quá nhiều yêu cầu",
-                            Detail = "Bạn gửi quá nhiều yêu cầu, vui lòng thử lại sau ít phút.",
-                        },
-                    });
-                }
-            };
+            options.OnRejected = RateLimitRejectedHandler.HandleAsync;
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
             {
