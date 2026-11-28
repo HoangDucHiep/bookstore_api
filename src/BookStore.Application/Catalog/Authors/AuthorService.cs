@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookStore.Application.Catalog.Authors;
 
-public class AuthorService(IAppDbContext db, IClock clock) : IAuthorService
+public class AuthorService(IAppDbContext db, IClock clock, ICatalogCache cache) : IAuthorService
 {
     public Task<PagedResult<AuthorResponse>> ListAsync(CatalogListQuery query, CancellationToken cancellationToken)
     {
@@ -51,6 +51,7 @@ public class AuthorService(IAppDbContext db, IClock clock) : IAuthorService
 
         author.Update(name, request.Bio, clock.UtcNow);
         await SaveWithConflictHandlingAsync(cancellationToken);
+        cache.Invalidate(CatalogCacheRegion.Books);
         return ToResponse(author);
     }
 
@@ -68,6 +69,7 @@ public class AuthorService(IAppDbContext db, IClock clock) : IAuthorService
         {
             throw new ConflictException("Không thể xóa tác giả đang được sử dụng.");
         }
+        cache.Invalidate(CatalogCacheRegion.Books);
     }
 
     private async Task EnsureUniqueNameAsync(Guid? excludeId, string name, CancellationToken cancellationToken)
