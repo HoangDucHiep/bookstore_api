@@ -59,7 +59,6 @@ public sealed class MemoryCatalogCache(
 
         // Hủy sau khi đã đổi version: entry version cũ bị loại ngay thay vì chờ hết TTL.
         old.Cts.Cancel();
-        old.Cts.Dispose();
     }
 
     private sealed record RegionState(long Version, CancellationTokenSource Cts);
