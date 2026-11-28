@@ -20,6 +20,7 @@ public interface IAppDbContext
     DbSet<BookImage> BookImages { get; }
     DbSet<Cart> Carts { get; }
     DbSet<CartItem> CartItems { get; }
+    DbSet<WishlistItem> WishlistItems { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 
