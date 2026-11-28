@@ -1,3 +1,5 @@
+using Amazon.Runtime;
+using Amazon.S3;
 using BookStore.Application.Auth;
 using BookStore.Application.Common.Interfaces;
 using BookStore.Infrastructure.Auth;
@@ -46,12 +48,32 @@ public static class DependencyInjection
     private static void AddStorage(this IServiceCollection services, IConfiguration config)
     {
         services.Configure<StorageOptions>(config.GetSection(StorageOptions.SectionName));
-        var provider = config[$"{StorageOptions.SectionName}:Provider"] ?? StorageOptions.LocalProvider;
-        if (!string.Equals(provider, StorageOptions.LocalProvider, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Storage:Provider \"{provider}\" không được hỗ trợ (hiện chỉ có \"{StorageOptions.LocalProvider}\").");
-
-        services.AddSingleton<LocalFileStorage>();
-        services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>());
         services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
+
+        var provider = config[$"{StorageOptions.SectionName}:Provider"] ?? StorageOptions.LocalProvider;
+        if (string.Equals(provider, StorageOptions.LocalProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<LocalFileStorage>();
+            services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalFileStorage>());
+            return;
+        }
+
+        if (string.Equals(provider, StorageOptions.R2Provider, StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddOptions<R2Options>().Bind(config.GetSection(R2Options.SectionName)).ValidateOnStart();
+            services.AddSingleton<IValidateOptions<R2Options>, R2OptionsValidator>();
+            services.AddSingleton<IAmazonS3>(sp =>
+            {
+                var r2 = sp.GetRequiredService<IOptions<R2Options>>().Value;
+                return new AmazonS3Client(
+                    new BasicAWSCredentials(r2.AccessKeyId, r2.SecretAccessKey),
+                    R2FileStorage.CreateClientConfig(r2));
+            });
+            services.AddSingleton<IFileStorage, R2FileStorage>();
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Storage:Provider \"{provider}\" không được hỗ trợ (chỉ hỗ trợ \"{StorageOptions.LocalProvider}\" hoặc \"{StorageOptions.R2Provider}\").");
     }
 }
