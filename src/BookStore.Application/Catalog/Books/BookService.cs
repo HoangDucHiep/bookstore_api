@@ -98,39 +98,44 @@ public class BookService(IAppDbContext db, IClock clock, ICatalogCache cache) : 
                     .Take(query.Limit))
             .ToListAsync(cancellationToken);
 
-        return FreezeItems(items);
+        return items;
     }
 
     public Task<PagedResult<BookListItemResponse>> GetBestSellersAsync(
         FeaturedBooksQuery query, CancellationToken cancellationToken) =>
-        cache.GetOrCreateAsync(
-            CatalogCacheRegion.Books,
-            $"best-sellers:p{query.Page}:s{query.PageSize}",
-            async ct => Freeze(await ProjectListItems(
-                    db.Books.AsNoTracking()
-                        .OrderByDescending(b => b.SoldCount)
-                        .ThenByDescending(b => b.CreatedAt)
-                        .ThenBy(b => b.Id))
-                .ToPagedResultAsync(query.Page, query.PageSize, ct)),
+        GetFeaturedAsync(
+            "best-sellers", query,
+            db.Books.AsNoTracking()
+                .OrderByDescending(b => b.SoldCount)
+                .ThenByDescending(b => b.CreatedAt)
+                .ThenBy(b => b.Id),
             cancellationToken);
 
     public Task<PagedResult<BookListItemResponse>> GetNewestAsync(
         FeaturedBooksQuery query, CancellationToken cancellationToken) =>
-        cache.GetOrCreateAsync(
-            CatalogCacheRegion.Books,
-            $"newest:p{query.Page}:s{query.PageSize}",
-            async ct => Freeze(await ProjectListItems(
-                    db.Books.AsNoTracking()
-                        .OrderByDescending(b => b.CreatedAt)
-                        .ThenBy(b => b.Id))
-                .ToPagedResultAsync(query.Page, query.PageSize, ct)),
+        GetFeaturedAsync(
+            "newest", query,
+            db.Books.AsNoTracking()
+                .OrderByDescending(b => b.CreatedAt)
+                .ThenBy(b => b.Id),
             cancellationToken);
 
-    private static IReadOnlyList<BookListItemResponse> FreezeItems(IReadOnlyList<BookListItemResponse> items) =>
-        Array.AsReadOnly(items.Select(b => b with { Authors = Array.AsReadOnly(b.Authors.ToArray()) }).ToArray());
+    // Page quá lớn không được cache (người gọi ẩn danh có thể tạo vô hạn key); vẫn trả dữ liệu mới từ DB.
+    private Task<PagedResult<BookListItemResponse>> GetFeaturedAsync(
+        string name, FeaturedBooksQuery query, IOrderedQueryable<Book> ordered, CancellationToken cancellationToken)
+    {
+        Task<PagedResult<BookListItemResponse>> Load(CancellationToken ct) =>
+            ProjectListItems(ordered).ToPagedResultAsync(query.Page, query.PageSize, ct);
 
-    private static PagedResult<BookListItemResponse> Freeze(PagedResult<BookListItemResponse> result) =>
-        new(FreezeItems(result.Items), result.Page, result.PageSize, result.TotalCount);
+        if (!CatalogCachePolicy.IsCacheable(query.Page, query.PageSize))
+            return Load(cancellationToken);
+
+        return cache.GetOrCreateAsync(
+            CatalogCacheRegion.Books,
+            $"{name}:p{query.Page}:s{query.PageSize}",
+            async ct => CatalogCachePolicy.Freeze(await Load(ct)),
+            cancellationToken);
+    }
 
     private IQueryable<BookListItemResponse> ProjectListItems(IQueryable<Book> books) =>
         books.Select(b => new BookListItemResponse(

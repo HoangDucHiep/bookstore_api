@@ -11,21 +11,29 @@ public class CategoryService(IAppDbContext db, IClock clock, ICatalogCache cache
     public Task<PagedResult<CategoryResponse>> ListAsync(CatalogListQuery query, CancellationToken cancellationToken)
     {
         var term = query.Search?.Trim().ToLowerInvariant() ?? "";
-        var key = $"list:p{query.Page}:s{query.PageSize}:q{Uri.EscapeDataString(term)}";
-        return cache.GetOrCreateAsync(CatalogCacheRegion.Categories, key, async ct =>
-        {
-            var categories = db.Categories.AsNoTracking();
-            if (term.Length > 0)
-                categories = categories.Where(c => c.Name.ToLower().Contains(term) || c.Slug.Contains(term));
 
-            var result = await categories
-                .OrderBy(c => c.Name).ThenBy(c => c.Id)
-                .Select(c => new CategoryResponse(c.Id, c.Name, c.Slug, c.ParentId, c.CreatedAt, c.UpdatedAt))
-                .ToPagedResultAsync(query, ct);
+        // Chỉ cache danh sách thuần, không tìm kiếm tự do và Page/PageSize trong giới hạn; còn lại đọc thẳng DB.
+        if (term.Length > 0 || !CatalogCachePolicy.IsCacheable(query.Page, query.PageSize))
+            return LoadListAsync(query, term, cancellationToken);
 
-            return new PagedResult<CategoryResponse>(
-                Array.AsReadOnly(result.Items.ToArray()), result.Page, result.PageSize, result.TotalCount);
-        }, cancellationToken);
+        return cache.GetOrCreateAsync(
+            CatalogCacheRegion.Categories,
+            $"list:p{query.Page}:s{query.PageSize}",
+            async ct => CatalogCachePolicy.Freeze(await LoadListAsync(query, term, ct)),
+            cancellationToken);
+    }
+
+    private async Task<PagedResult<CategoryResponse>> LoadListAsync(
+        CatalogListQuery query, string term, CancellationToken cancellationToken)
+    {
+        var categories = db.Categories.AsNoTracking();
+        if (term.Length > 0)
+            categories = categories.Where(c => c.Name.ToLower().Contains(term) || c.Slug.Contains(term));
+
+        return await categories
+            .OrderBy(c => c.Name).ThenBy(c => c.Id)
+            .Select(c => new CategoryResponse(c.Id, c.Name, c.Slug, c.ParentId, c.CreatedAt, c.UpdatedAt))
+            .ToPagedResultAsync(query, cancellationToken);
     }
 
     public async Task<CategoryResponse> GetAsync(Guid id, CancellationToken cancellationToken) =>
