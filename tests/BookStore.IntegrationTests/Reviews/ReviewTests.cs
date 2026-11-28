@@ -519,6 +519,74 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
         defaults.Reviews.PageSize.Should().Be(20);
     }
 
+    [Fact]
+    public async Task List_SortByRating_OrdersByRatingThenNewest_WithStablePagesAndNoDuplicates()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin);
+        var buyers = await NewVerifiedBuyersAsync(admin, book.Id, 6);
+        var ratings = new[] { 3, 5, 3, 5, 1, 4 };
+        var created = new List<ReviewResponse>();
+        foreach (var (buyer, rating) in buyers.Zip(ratings))
+        {
+            Clock.UtcNow = Clock.UtcNow.AddMinutes(1);
+            created.Add(await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, rating)));
+        }
+        // 5 sao (mới trước): #3, #1; 4 sao: #5; 3 sao: #2, #0; 1 sao: #4.
+        var expected = new[] { 3, 1, 5, 2, 0, 4 }.Select(i => created[i].Id).ToList();
+
+        var seen = new List<Guid>();
+        for (var page = 1; page <= 3; page++)
+            seen.AddRange((await ReadListAsync(await ListReviewsAsync(book.Id, $"?sort=rating&page={page}&pageSize=2")))
+                .Reviews.Items.Select(r => r.Id));
+
+        seen.Should().Equal(expected);
+        seen.Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task List_SortByRating_TiesWithSameTimestampAreOrderedById()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin);
+        var buyers = await NewVerifiedBuyersAsync(admin, book.Id, 4);
+        foreach (var buyer in buyers) // FakeClock không đổi nên mọi review cùng CreatedAt
+            await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 4));
+
+        var seen = new List<Guid>();
+        for (var page = 1; page <= 4; page++)
+            seen.AddRange((await ReadListAsync(await ListReviewsAsync(book.Id, $"?sort=rating&page={page}&pageSize=1")))
+                .Reviews.Items.Select(r => r.Id));
+
+        seen.Should().OnlyHaveUniqueItems().And.HaveCount(4).And.BeInAscendingOrder();
+    }
+
+    [Fact]
+    public async Task List_SortNewestIsTheDefault_AndSortIsCaseInsensitive()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin);
+        var buyers = await NewVerifiedBuyersAsync(admin, book.Id, 2);
+        Clock.UtcNow = Clock.UtcNow.AddMinutes(1);
+        await ReadReviewAsync(await PostReviewAsync(buyers[0].Token, book.Id, 1));
+        Clock.UtcNow = Clock.UtcNow.AddMinutes(1);
+        var newest = await ReadReviewAsync(await PostReviewAsync(buyers[1].Token, book.Id, 5));
+
+        (await ReadListAsync(await ListReviewsAsync(book.Id))).Reviews.Items[0].Id.Should().Be(newest.Id);
+        (await ReadListAsync(await ListReviewsAsync(book.Id, "?sort=NEWEST"))).Reviews.Items[0].Id.Should().Be(newest.Id);
+    }
+
+    [Theory]
+    [InlineData("?sort=oldest")]
+    [InlineData("?sort=bogus")]
+    public async Task List_UnknownSort_Returns400(string query)
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin);
+
+        (await ListReviewsAsync(book.Id, query)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Theory]
     [InlineData("?pageSize=101")]
     [InlineData("?pageSize=0")]

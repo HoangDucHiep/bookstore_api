@@ -29,14 +29,18 @@ public class ReviewService(
 
         var summary = await db.GetVisibleRatingSummaryAsync(bookId, cancellationToken);
 
-        var items = await (
-            from review in db.Reviews.AsNoTracking()
-            join user in db.Users.AsNoTracking() on review.UserId equals user.Id
-            where review.BookId == bookId && !review.IsHidden
-            orderby review.CreatedAt descending, review.Id
-            select new ReviewResponse(
-                review.Id, review.BookId, review.Rating, review.Comment, user.FullName, review.CreatedAt, review.UpdatedAt))
+        var visible = db.Reviews.AsNoTracking().Where(r => r.BookId == bookId && !r.IsHidden);
+        // Id là khóa phụ cuối cùng để thứ tự trang ổn định khi nhiều review cùng sao và cùng thời điểm.
+        var ordered = ReviewSortBy.IsRating(query.Sort)
+            ? visible.OrderByDescending(r => r.Rating).ThenByDescending(r => r.CreatedAt).ThenBy(r => r.Id)
+            : visible.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id);
+
+        var items = await ordered
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
+            .Select(r => new ReviewResponse(
+                r.Id, r.BookId, r.Rating, r.Comment,
+                db.Users.Where(u => u.Id == r.UserId).Select(u => u.FullName).First(),
+                r.CreatedAt, r.UpdatedAt))
             .ToListAsync(cancellationToken);
 
         return new BookReviewsResponse(new PagedResult<ReviewResponse>(items, query.Page, query.PageSize, summary.ReviewCount), summary);

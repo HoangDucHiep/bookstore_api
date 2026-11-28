@@ -35,4 +35,14 @@ public class ReviewRequestValidatorTests
     [InlineData(0, 20, false)]
     public void ListQuery_PageAndPageSizeBounds(int page, int pageSize, bool valid) =>
         _queryValidator.Validate(new ReviewListQuery(page, pageSize)).IsValid.Should().Be(valid);
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("newest", true)]
+    [InlineData("rating", true)]
+    [InlineData("RATING", true)]
+    [InlineData("oldest", false)]
+    [InlineData("", false)]
+    public void ListQuery_SortMustBeKnown(string? sort, bool valid) =>
+        _queryValidator.Validate(new ReviewListQuery(1, 20, sort)).IsValid.Should().Be(valid);
 }
