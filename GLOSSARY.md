@@ -58,6 +58,8 @@ _Avoid_: Favorites, saved items
 Mã giảm giá áp lên tổng tiền sách của một **Order** (không áp lên phí ship); mỗi **Order** tối đa một mã.
 _Avoid_: Voucher, promo code, discount code
 
+Giới hạn lượt dùng: `UsageLimit` rỗng (null) = không giới hạn tổng lượt, `UsageLimit` = 0 = không bao giờ dùng được; `PerUserLimit` = 0 = không giới hạn theo từng **Customer**.
+
 **Coupon Usage**:
 Bản ghi một **Customer** đã dùng một **Coupon** cho một **Order** cụ thể.
 _Avoid_: Redemption

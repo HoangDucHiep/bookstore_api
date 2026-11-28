@@ -20,7 +20,7 @@ public class CouponsController(ICartService cartService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> ValidateAsync(ValidateCouponRequest request, CancellationToken cancellationToken)
     {
-        var cart = await cartService.GetAsync(request.Code, cancellationToken);
+        var cart = await cartService.GetWithCouponAsync(request.Code, cancellationToken);
         return Ok(cart.CouponPreview);
     }
 }
