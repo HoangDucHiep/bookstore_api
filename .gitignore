@@ -5,6 +5,7 @@ obj/
 logs/
 uploads/
 .env
+.env.prod
 appsettings.*.local.json
 *.pfx
 TestResults/
