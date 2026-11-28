@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderCompensation, OrderCompensationService>();
         services.AddScoped<IOrderCancellationService, OrderCancellationService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
+        services.AddScoped<IAdminOrderService, AdminOrderService>();
         return services;
     }
 }
