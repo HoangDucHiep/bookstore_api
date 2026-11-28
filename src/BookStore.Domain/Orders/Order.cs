@@ -158,6 +158,26 @@ public class Order
         (PaymentMethod == PaymentMethod.VNPay && Status == OrderStatus.Pending)
         || (PaymentMethod == PaymentMethod.COD && Status == OrderStatus.Processing);
 
+    /// <summary>
+    /// Đơn VNPay còn Pending, chưa trả tiền và đã quá <see cref="ExpiresAt"/>: điều kiện duy nhất để job hết hạn đơn (ORD-7).
+    /// Job gọi lại hàm này sau khi đã khóa dòng Order để bỏ qua đơn vừa được trả tiền hoặc hủy song song.
+    /// </summary>
+    public bool IsDueForExpiry(DateTime now) =>
+        PaymentMethod == PaymentMethod.VNPay
+        && Status == OrderStatus.Pending
+        && PaymentStatus == PaymentStatus.Unpaid
+        && ExpiresAt is { } expiresAt
+        && expiresAt <= now;
+
+    /// <summary>Hệ thống: Pending → Expired khi quá hạn thanh toán. Hoàn kho và coupon do service làm trong cùng transaction.</summary>
+    public void Expire(DateTime now)
+    {
+        if (!IsDueForExpiry(now))
+            throw new DomainException("Chỉ đơn VNPay Pending chưa thanh toán và đã quá hạn mới được hết hạn.");
+        Status = OrderStatus.Expired;
+        UpdatedAt = now;
+    }
+
     /// <summary>Admin: Processing → Shipping. Từ Shipping trở đi không hủy được.</summary>
     public void MarkShipping(DateTime now)
     {
