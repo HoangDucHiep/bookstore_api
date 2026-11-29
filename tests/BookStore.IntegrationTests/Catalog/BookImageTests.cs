@@ -305,11 +305,11 @@ public class BookImageTests(PostgresFixture postgres) : CatalogApiTestBase(postg
         var image = await UploadOkAsync(admin, bookId);
         var slug = (await GetBookAsync($"/api/v1/admin/books/{bookId}", admin)).Slug;
 
-        var publicBook = await GetBookAsync($"/api/v1/books/slug/{slug}");
+        var publicBook = await GetBookAsync($"/api/v1/books/{slug}");
         publicBook.Images.Should().ContainSingle().Which.Should().Be(image);
 
         await SendAsync(HttpMethod.Delete, $"/api/v1/admin/books/{bookId}", admin);
-        (await SendAsync(HttpMethod.Get, $"/api/v1/books/slug/{slug}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Get, $"/api/v1/books/{slug}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await UploadAsync(bookId, PngBytes(), admin)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Db.BookImages.CountAsync()).Should().Be(0);
         (await Db.BookImages.IgnoreQueryFilters().CountAsync()).Should().Be(1);
