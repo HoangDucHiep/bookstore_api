@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using BookStore.Application.Reviews;
+using BookStore.Domain.Reviews;
 using BookStore.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ public class AdminReviewModerationTests(PostgresFixture postgres) : ReviewTestBa
     private static string VisibilityUrl(Guid reviewId) => $"/api/v1/admin/reviews/{reviewId}/visibility";
 
     private Task<HttpResponseMessage> PutVisibilityAsync(string? token, Guid reviewId, bool? isHidden) =>
-        SendAsync(HttpMethod.Put, VisibilityUrl(reviewId), token, new SetReviewVisibilityRequest(isHidden));
+        SendAsync(HttpMethod.Put, VisibilityUrl(reviewId), token, new SetReviewVisibilityRequest(isHidden switch { true => ReviewStatus.Hidden, false => ReviewStatus.Visible, null => null }));
 
     [Fact]
     public async Task SetVisibility_HideAndUnhide_RecalculatesRatingAndFiltersPublicList()
@@ -33,7 +34,7 @@ public class AdminReviewModerationTests(PostgresFixture postgres) : ReviewTestBa
         var hiddenDto = (await hideResponse.Content.ReadFromJsonAsync<AdminReviewResponse>())!;
         hiddenDto.Id.Should().Be(targetReview.Id);
         hiddenDto.BookId.Should().Be(book.Id);
-        hiddenDto.IsHidden.Should().BeTrue();
+        hiddenDto.Status.Should().Be(ReviewStatus.Hidden);
         hiddenDto.UpdatedAt.Should().Be(Clock.UtcNow);
         (await BookRatingInDbAsync(book.Id)).Should().Be((5m, 1));
 
@@ -46,7 +47,7 @@ public class AdminReviewModerationTests(PostgresFixture postgres) : ReviewTestBa
         publicAfterHide.Summary.Distribution[5].Should().Be(1);
 
         var mine = (await (await GetMineAsync(buyers[1].Token, book.Id)).Content.ReadFromJsonAsync<MyReviewResponse>())!;
-        mine.IsHidden.Should().BeTrue();
+        mine.Status.Should().Be(ReviewStatus.Hidden);
         (await PutReviewAsync(buyers[1].Token, book.Id, 5)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await DeleteReviewAsync(buyers[1].Token, book.Id)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 
@@ -55,7 +56,7 @@ public class AdminReviewModerationTests(PostgresFixture postgres) : ReviewTestBa
 
         unhideResponse.StatusCode.Should().Be(HttpStatusCode.OK, await unhideResponse.Content.ReadAsStringAsync());
         var unhiddenDto = (await unhideResponse.Content.ReadFromJsonAsync<AdminReviewResponse>())!;
-        unhiddenDto.IsHidden.Should().BeFalse();
+        unhiddenDto.Status.Should().Be(ReviewStatus.Visible);
         unhiddenDto.UpdatedAt.Should().Be(Clock.UtcNow);
         (await BookRatingInDbAsync(book.Id)).Should().Be((3m, 2));
 
@@ -91,7 +92,7 @@ public class AdminReviewModerationTests(PostgresFixture postgres) : ReviewTestBa
         (await PutVisibilityAsync(null, review.Id, true)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await PutVisibilityAsync(buyer.Token, review.Id, true)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        (await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id)).IsHidden.Should().BeFalse();
+        (await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id)).Status.Should().Be(ReviewStatus.Visible);
         (await BookRatingInDbAsync(book.Id)).Should().Be((5m, 1));
     }
 
@@ -117,7 +118,7 @@ public class AdminReviewModerationTests(PostgresFixture postgres) : ReviewTestBa
         var response = await Client.SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id)).IsHidden.Should().BeFalse();
+        (await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id)).Status.Should().Be(ReviewStatus.Visible);
     }
 
     [Fact]

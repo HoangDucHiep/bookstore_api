@@ -35,9 +35,14 @@ public class ReviewConcurrencyTests(PostgresFixture postgres) : ReviewTestBase(p
             await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 1 + i % 5));
 
         // 0-2 sửa, 3-5 xóa, 8-11 tạo mới; tất cả cùng lúc trên một sách.
+        // Tra id trước: DbContext của test không dùng song song được.
+        var ids = new Dictionary<string, Guid>();
+        foreach (var buyer in buyers.Take(6))
+            ids[buyer.Token] = await ReviewIdOfAsync(buyer.Token, book.Id);
         var tasks = new List<Task<HttpResponseMessage>>();
-        tasks.AddRange(buyers.Take(3).Select(b => PutReviewAsync(b.Token, book.Id, 5, "đổi")));
-        tasks.AddRange(buyers.Skip(3).Take(3).Select(b => DeleteReviewAsync(b.Token, book.Id)));
+        tasks.AddRange(buyers.Take(3).Select(b =>
+            SendAsync(HttpMethod.Put, ReviewUrl(ids[b.Token]), b.Token, new BookStore.Application.Reviews.ReviewRequest(5, null, "đổi"))));
+        tasks.AddRange(buyers.Skip(3).Take(3).Select(b => SendAsync(HttpMethod.Delete, ReviewUrl(ids[b.Token]), b.Token)));
         tasks.AddRange(buyers.Skip(8).Select(b => PostReviewAsync(b.Token, book.Id, 2)));
         var responses = await Task.WhenAll(tasks);
 
@@ -104,8 +109,8 @@ public class ReviewConcurrencyTests(PostgresFixture postgres) : ReviewTestBase(p
         {
             for (var round = 0; round < 6; round++)
             {
-                await PostReviewAsync(b.Token, book.Id, 1 + (i + round) % 5);
-                await DeleteReviewAsync(b.Token, book.Id);
+                var created = await ReadReviewAsync(await PostReviewAsync(b.Token, book.Id, 1 + (i + round) % 5));
+                await SendAsync(HttpMethod.Delete, ReviewUrl(created.Id), b.Token);
             }
         })).ToList();
         var readers = Enumerable.Range(0, 3).Select(_ => Task.Run(async () =>

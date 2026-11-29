@@ -14,18 +14,26 @@ public class ReviewRequestValidatorTests
     [InlineData(0, false)]
     [InlineData(6, false)]
     public void Rating_MustBeBetweenOneAndFive(int rating, bool valid) =>
-        _validator.Validate(new ReviewRequest(rating, null)).IsValid.Should().Be(valid);
+        _validator.Validate(new ReviewRequest(rating, null, null)).IsValid.Should().Be(valid);
 
     [Fact]
-    public void Comment_ExactlyMax_IsValid_AndOneOverIsInvalid()
+    public void Content_ExactlyMax_IsValid_AndOneOverIsInvalid()
     {
-        _validator.Validate(new ReviewRequest(4, new string('a', 2000))).IsValid.Should().BeTrue();
-        _validator.Validate(new ReviewRequest(4, new string('a', 2001))).IsValid.Should().BeFalse();
+        _validator.Validate(new ReviewRequest(4, null, new string('a', 2000))).IsValid.Should().BeTrue();
+        _validator.Validate(new ReviewRequest(4, null, new string('a', 2001))).IsValid.Should().BeFalse();
     }
 
     [Fact]
-    public void Comment_LengthIsMeasuredAfterTrim() =>
-        _validator.Validate(new ReviewRequest(4, "  " + new string('a', 2000) + "  ")).IsValid.Should().BeTrue();
+    public void Title_ExactlyMax_IsValid_AndOneOverIsInvalid()
+    {
+        _validator.Validate(new ReviewRequest(4, new string('a', 200), null)).IsValid.Should().BeTrue();
+        _validator.Validate(new ReviewRequest(4, new string('a', 201), null)).IsValid.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TextLength_IsMeasuredAfterTrim() =>
+        _validator.Validate(new ReviewRequest(4, "  " + new string('b', 200) + "  ", "  " + new string('a', 2000) + "  "))
+            .IsValid.Should().BeTrue();
 
     [Theory]
     [InlineData(1, 20, true)]

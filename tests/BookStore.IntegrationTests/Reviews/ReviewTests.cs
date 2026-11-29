@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using BookStore.Application.Catalog.Books;
 using BookStore.Application.Reviews;
+using BookStore.Domain.Reviews;
 using BookStore.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -81,7 +82,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
         var review = await ReadReviewAsync(response);
         response.Headers.Location!.ToString().Should().Be(MineUrl(book.Id));
         review.Rating.Should().Be(4);
-        review.Comment.Should().Be("Rất hay");
+        review.Content.Should().Be("Rất hay");
         review.ReviewerName.Should().Be("Nguyễn An");
         (await BookRatingInDbAsync(book.Id)).Should().Be((4m, 1));
     }
@@ -136,7 +137,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
 
         var row = await Db.Reviews.AsNoTracking().SingleAsync(r => r.BookId == book.Id);
         row.Rating.Should().Be(5);
-        row.Comment.Should().Be("Lần 1");
+        row.Content.Should().Be("Lần 1");
         (await BookRatingInDbAsync(book.Id)).Should().Be((5m, 1));
     }
 
@@ -168,7 +169,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
         var mine = (await response.Content.ReadFromJsonAsync<MyReviewResponse>())!;
         mine.Id.Should().Be(review.Id);
         mine.Rating.Should().Be(4);
-        mine.IsHidden.Should().BeFalse();
+        mine.Status.Should().Be(ReviewStatus.Visible);
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
         var response = await GetMineAsync(buyer.Token, book.Id);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<MyReviewResponse>())!.IsHidden.Should().BeTrue();
+        (await response.Content.ReadFromJsonAsync<MyReviewResponse>())!.Status.Should().Be(ReviewStatus.Hidden);
     }
 
     [Fact]
@@ -230,7 +231,76 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
 
         var row = await Db.Reviews.AsNoTracking().SingleAsync(r => r.BookId == book.Id);
         row.Rating.Should().Be(5);
-        row.Comment.Should().Be("của A");
+        row.Content.Should().Be("của A");
+    }
+
+    [Fact]
+    public async Task UpdateAndDelete_OtherUsersReviewId_Returns404AndLeavesReviewUntouched()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin);
+        var buyers = await NewVerifiedBuyersAsync(admin, book.Id, 2);
+        var reviewOfA = await ReadReviewAsync(await PostReviewAsync(buyers[0].Token, book.Id, 5, "của A"));
+
+        // B biết id review của A (id công khai trong danh sách review) nhưng vẫn không sửa/xóa được, và không biết nó có tồn tại.
+        (await SendAsync(HttpMethod.Put, ReviewUrl(reviewOfA.Id), buyers[1].Token, new ReviewRequest(1, null, "phá")))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Delete, ReviewUrl(reviewOfA.Id), buyers[1].Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var row = await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == reviewOfA.Id);
+        row.Rating.Should().Be(5);
+        row.Content.Should().Be("của A");
+        (await BookRatingInDbAsync(book.Id)).Should().Be((5m, 1));
+    }
+
+    [Fact]
+    public async Task UpdateAndDelete_ById_WorkForOwner()
+    {
+        var (_, book, buyer) = await ArrangeVerifiedBuyerAsync();
+        var review = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 5, "Hay", "Tiêu đề"));
+
+        var updated = await ReadReviewAsync(
+            await SendAsync(HttpMethod.Put, ReviewUrl(review.Id), buyer.Token, new ReviewRequest(2, "Tiêu đề mới", "Đổi ý")),
+            HttpStatusCode.OK);
+        updated.Title.Should().Be("Tiêu đề mới");
+        updated.Content.Should().Be("Đổi ý");
+        (await BookRatingInDbAsync(book.Id)).Should().Be((2m, 1));
+
+        (await SendAsync(HttpMethod.Delete, ReviewUrl(review.Id), buyer.Token)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await BookRatingInDbAsync(book.Id)).Should().Be((0m, 0));
+    }
+
+    [Fact]
+    public async Task OldMineWriteRoutes_AreGone()
+    {
+        var (_, book, buyer) = await ArrangeVerifiedBuyerAsync();
+        await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 5));
+
+        (await SendAsync(HttpMethod.Put, MineUrl(book.Id), buyer.Token, new ReviewRequest(1, null, null)))
+            .IsSuccessStatusCode.Should().BeFalse();
+        (await SendAsync(HttpMethod.Delete, MineUrl(book.Id), buyer.Token)).IsSuccessStatusCode.Should().BeFalse();
+        (await Db.Reviews.AsNoTracking().SingleAsync(r => r.BookId == book.Id)).Rating.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task Create_LinksLatestCompletedOrderContainingBook_AndStoresTitle()
+    {
+        var admin = await LoginAsAdminAsync();
+        var book = await CreateBookAsync(admin, stock: 10);
+        var buyer = await NewCustomerAsync("buyer@example.com");
+        var firstOrder = await BuyAndCompleteAsync(admin, buyer, book.Id);
+        Clock.UtcNow = Clock.UtcNow.AddMinutes(5);
+        var latestOrder = await BuyAndCompleteAsync(admin, buyer, book.Id);
+
+        var review = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 4, "Nội dung", "  Đáng mua  "));
+
+        review.Title.Should().Be("Đáng mua");
+        var row = await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id);
+        row.OrderId.Should().Be(latestOrder).And.NotBe(firstOrder);
+
+        var mine = (await (await GetMineAsync(buyer.Token, book.Id)).Content.ReadFromJsonAsync<MyReviewResponse>())!;
+        mine.OrderId.Should().Be(latestOrder);
+        mine.Status.Should().Be(ReviewStatus.Visible);
     }
 
     [Fact]
@@ -245,7 +315,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         var row = await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id);
         row.Rating.Should().Be(5);
-        row.IsHidden.Should().BeTrue();
+        row.Status.Should().Be(ReviewStatus.Hidden);
     }
 
     [Fact]
@@ -274,7 +344,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await response.Content.ReadAsStringAsync()).Should().Contain("ẩn");
-        (await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id)).IsHidden.Should().BeTrue();
+        (await Db.Reviews.AsNoTracking().SingleAsync(r => r.Id == review.Id)).Status.Should().Be(ReviewStatus.Hidden);
         (await PostReviewAsync(buyer.Token, book.Id, 5)).StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
@@ -320,7 +390,7 @@ public class ReviewTests(PostgresFixture postgres) : ReviewTestBase(postgres)
 
         var review = await ReadReviewAsync(await PostReviewAsync(buyer.Token, book.Id, 3, "   "));
 
-        review.Comment.Should().BeNull();
+        review.Content.Should().BeNull();
     }
 
     // ---- Aggregates ----
