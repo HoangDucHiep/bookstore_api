@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
         services.AddScoped<IAdminOrderStatusService, AdminOrderStatusService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
+        services.AddScoped<IWishlistPriceDropNotifier, WishlistPriceDropNotifier>();
         services.AddScoped<IOrderExpirer, OrderExpirer>();
         services.AddScoped<IOrderExpirationService, OrderExpirationService>();
         services.AddScoped<IAdminOrderService, AdminOrderService>();
