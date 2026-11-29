@@ -60,11 +60,9 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           # known_hosts cố định: không chấp nhận một server lạ giả danh EC2.
-          printf '%s
-' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           install -m 600 /dev/null ~/.ssh/deploy_key
-          printf '%s
-' "$SSH_KEY" > ~/.ssh/deploy_key
+          echo "$SSH_KEY" > ~/.ssh/deploy_key
           # git pull trước khi gọi script, để lần deploy đầu (máy chưa có scripts/deploy-ec2.sh) vẫn chạy được.
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes ubuntu@"$HOST" "cd ~/bookstore_api && git pull --ff-only && bash scripts/deploy-ec2.sh $TAG"
 
