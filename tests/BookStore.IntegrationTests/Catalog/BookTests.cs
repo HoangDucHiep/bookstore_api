@@ -101,7 +101,7 @@ public class BookTests(PostgresFixture postgres) : CatalogApiTestBase(postgres)
 
         var plainDetail = (await (await SendAsync(HttpMethod.Get, $"{PublicUrl}/{plain.Id}"))
             .Content.ReadFromJsonAsync<BookDetailResponse>())!;
-        var discountedBySlug = (await (await SendAsync(HttpMethod.Get, $"{PublicUrl}/slug/{discounted.Slug}"))
+        var discountedBySlug = (await (await SendAsync(HttpMethod.Get, $"{PublicUrl}/{discounted.Slug}"))
             .Content.ReadFromJsonAsync<BookDetailResponse>())!;
 
         plainDetail.SellingPrice.Should().Be(100_000);
@@ -144,7 +144,7 @@ public class BookTests(PostgresFixture postgres) : CatalogApiTestBase(postgres)
         (await SendAsync(HttpMethod.Delete, $"{AdminUrl}/{book.Id}", admin)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         (await SendAsync(HttpMethod.Get, $"{PublicUrl}/{book.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Get, $"{PublicUrl}/slug/{book.Slug}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Get, $"{PublicUrl}/{book.Slug}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await SendAsync(HttpMethod.Get, $"{AdminUrl}/{book.Id}", admin)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await SendAsync(HttpMethod.Delete, $"{AdminUrl}/{book.Id}", admin)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         var list = (await (await SendAsync(HttpMethod.Get, AdminUrl, admin)).Content.ReadFromJsonAsync<PagedResult<BookListItemResponse>>())!;
@@ -159,7 +159,7 @@ public class BookTests(PostgresFixture postgres) : CatalogApiTestBase(postgres)
         var book = await CreateBookAsync(admin, Request(refs, discontinued: true));
 
         var byId = (await (await SendAsync(HttpMethod.Get, $"{PublicUrl}/{book.Id}")).Content.ReadFromJsonAsync<BookDetailResponse>())!;
-        var bySlug = await SendAsync(HttpMethod.Get, $"{PublicUrl}/slug/{book.Slug}");
+        var bySlug = await SendAsync(HttpMethod.Get, $"{PublicUrl}/{book.Slug}");
 
         byId.IsDiscontinued.Should().BeTrue();
         bySlug.StatusCode.Should().Be(HttpStatusCode.OK);
