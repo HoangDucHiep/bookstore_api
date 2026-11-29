@@ -6,6 +6,8 @@ public class SetReviewVisibilityRequestValidator : AbstractValidator<SetReviewVi
 {
     public SetReviewVisibilityRequestValidator()
     {
-        RuleFor(x => x.IsHidden).NotNull().WithMessage("Vui lòng chỉ định trạng thái ẩn/hiện (isHidden).");
+        RuleFor(x => x.Status)
+            .NotNull().WithMessage("Vui lòng chỉ định trạng thái hiển thị (status: Visible hoặc Hidden).")
+            .IsInEnum().WithMessage("Trạng thái hiển thị chỉ nhận Visible hoặc Hidden.");
     }
 }

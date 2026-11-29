@@ -1,4 +1,5 @@
 using BookStore.Application.Common.Interfaces;
+using BookStore.Domain.Reviews;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookStore.Application.Reviews;
@@ -10,7 +11,7 @@ internal static class ReviewQueries
         this IAppDbContext db, Guid bookId, CancellationToken cancellationToken)
     {
         var counts = await db.Reviews.AsNoTracking()
-            .Where(r => r.BookId == bookId && !r.IsHidden)
+            .Where(r => r.BookId == bookId && r.Status == ReviewStatus.Visible)
             .GroupBy(r => r.Rating)
             .Select(g => new { Rating = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
