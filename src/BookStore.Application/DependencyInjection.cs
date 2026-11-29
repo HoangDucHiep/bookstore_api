@@ -12,6 +12,7 @@ using BookStore.Application.Payments;
 using BookStore.Application.Profile;
 using BookStore.Application.Reviews;
 using BookStore.Application.Stats;
+using BookStore.Application.Users;
 using BookStore.Application.Wishlist;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +44,8 @@ public static class DependencyInjection
         services.AddScoped<IOrderCompensation, OrderCompensationService>();
         services.AddScoped<IOrderCancellationService, OrderCancellationService>();
         services.AddScoped<IOrderFulfillmentService, OrderFulfillmentService>();
+        services.AddScoped<IAdminOrderStatusService, AdminOrderStatusService>();
+        services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IWishlistPriceDropNotifier, WishlistPriceDropNotifier>();
         services.AddScoped<IOrderExpirer, OrderExpirer>();
         services.AddScoped<IOrderExpirationService, OrderExpirationService>();

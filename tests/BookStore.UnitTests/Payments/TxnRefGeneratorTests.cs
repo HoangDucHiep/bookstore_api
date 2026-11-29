@@ -17,7 +17,7 @@ public class TxnRefGeneratorTests
     {
         var txnRef = TxnRefGenerator.Generate("BK20261128-0001", Now);
 
-        txnRef.Should().MatchRegex("^BK202611280001" + "20261129000000" + "[0-9A-F]{6}$");
+        txnRef.Should().MatchRegex("^BK202611280001" + "20261129000000" + "[0-9A-F]{16}$");
     }
 
     [Fact]
