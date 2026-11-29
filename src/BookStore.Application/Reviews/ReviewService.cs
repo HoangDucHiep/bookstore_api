@@ -23,6 +23,8 @@ public class ReviewService(
     ICatalogCache catalogCache,
     ILogger<ReviewService> logger) : IReviewService
 {
+    private const string ReviewNotFound = "Không tìm thấy đánh giá.";
+
     public async Task<BookReviewsResponse> ListAsync(Guid bookId, ReviewListQuery query, CancellationToken cancellationToken)
     {
         // Ba lần đọc (sách tồn tại, summary, trang review) phải cùng một ảnh chụp dữ liệu: REPEATABLE READ cho PostgreSQL
@@ -35,7 +37,7 @@ public class ReviewService(
 
         var summary = await db.GetVisibleRatingSummaryAsync(bookId, cancellationToken);
 
-        var visible = db.Reviews.AsNoTracking().Where(r => r.BookId == bookId && !r.IsHidden);
+        var visible = db.Reviews.AsNoTracking().Where(r => r.BookId == bookId && r.Status == ReviewStatus.Visible);
         // Id là khóa phụ cuối cùng để thứ tự trang ổn định khi nhiều review cùng sao và cùng thời điểm.
         var ordered = ReviewSortBy.IsRating(query.Sort)
             ? visible.OrderByDescending(r => r.Rating).ThenByDescending(r => r.CreatedAt).ThenBy(r => r.Id)
@@ -44,7 +46,7 @@ public class ReviewService(
         var items = await ordered
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
             .Select(r => new ReviewResponse(
-                r.Id, r.BookId, r.Rating, r.Comment,
+                r.Id, r.BookId, r.Rating, r.Title, r.Content,
                 db.Users.Where(u => u.Id == r.UserId).Select(u => u.FullName).First(),
                 r.CreatedAt, r.UpdatedAt))
             .ToListAsync(cancellationToken);
@@ -61,9 +63,9 @@ public class ReviewService(
         return await db.Reviews.AsNoTracking()
                    .Where(r => r.UserId == userId && r.BookId == bookId)
                    .Select(r => new MyReviewResponse(
-                       r.Id, r.BookId, r.Rating, r.Comment,
+                       r.Id, r.BookId, r.OrderId, r.Rating, r.Title, r.Content,
                        db.Users.Where(u => u.Id == r.UserId).Select(u => u.FullName).First(),
-                       r.IsHidden, r.CreatedAt, r.UpdatedAt))
+                       r.Status, r.CreatedAt, r.UpdatedAt))
                    .SingleOrDefaultAsync(cancellationToken)
                ?? throw new NotFoundException("Bạn chưa đánh giá sách này.");
     }
@@ -77,14 +79,14 @@ public class ReviewService(
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         await LockBookOrThrowAsync(bookId, cancellationToken);
 
-        if (!await HasCompletedOrderWithBookAsync(userId, bookId, cancellationToken))
-            throw new ForbiddenException("Chỉ khách đã mua sách này (đơn đã hoàn thành) mới được đánh giá.");
+        var orderId = await FindLatestCompletedOrderWithBookAsync(userId, bookId, cancellationToken)
+                      ?? throw new ForbiddenException("Chỉ khách đã mua sách này (đơn đã hoàn thành) mới được đánh giá.");
 
         // Khóa Book khiến hai request của cùng một user chạy tuần tự nên kiểm tra này đủ; unique index bên dưới là chốt chặn cuối.
         if (await db.Reviews.AsNoTracking().AnyAsync(r => r.UserId == userId && r.BookId == bookId, cancellationToken))
             throw new ConflictException("Bạn đã đánh giá sách này rồi.");
 
-        var review = Review.Create(userId, bookId, request.Rating, request.Comment, now);
+        var review = Review.Create(userId, bookId, orderId, request.Rating, request.Title, request.Content, now);
         db.Reviews.Add(review);
         try
         {
@@ -104,20 +106,18 @@ public class ReviewService(
         return response;
     }
 
-    public async Task<ReviewResponse> UpdateMineAsync(Guid bookId, ReviewRequest request, CancellationToken cancellationToken)
+    public async Task<ReviewResponse> UpdateAsync(Guid reviewId, ReviewRequest request, CancellationToken cancellationToken)
     {
         var userId = RequireUserId();
         var now = clock.UtcNow;
 
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
-        await LockBookOrThrowAsync(bookId, cancellationToken);
+        var review = await LockAndLoadOwnReviewAsync(reviewId, userId, cancellationToken);
 
-        var review = await db.Reviews.SingleOrDefaultAsync(r => r.UserId == userId && r.BookId == bookId, cancellationToken)
-                     ?? throw new NotFoundException("Bạn chưa đánh giá sách này.");
-        review.Edit(request.Rating, request.Comment, now);
+        review.Edit(request.Rating, request.Title, request.Content, now);
         await db.SaveChangesAsync(cancellationToken);
 
-        await ratingService.RecalculateAsync(bookId, cancellationToken);
+        await ratingService.RecalculateAsync(review.BookId, cancellationToken);
         var response = await ToResponseAsync(review, cancellationToken);
         await transaction.CommitAsync(CancellationToken.None);
 
@@ -125,23 +125,40 @@ public class ReviewService(
         return response;
     }
 
-    public async Task DeleteMineAsync(Guid bookId, CancellationToken cancellationToken)
+    public async Task DeleteAsync(Guid reviewId, CancellationToken cancellationToken)
     {
         var userId = RequireUserId();
 
         await using var transaction = await db.BeginTransactionAsync(cancellationToken);
-        await LockBookOrThrowAsync(bookId, cancellationToken);
+        var review = await LockAndLoadOwnReviewAsync(reviewId, userId, cancellationToken);
 
-        var review = await db.Reviews.SingleOrDefaultAsync(r => r.UserId == userId && r.BookId == bookId, cancellationToken)
-                     ?? throw new NotFoundException("Bạn chưa đánh giá sách này.");
         review.EnsureCanDelete();
         db.Reviews.Remove(review);
         await db.SaveChangesAsync(cancellationToken);
 
-        await ratingService.RecalculateAsync(bookId, cancellationToken);
+        await ratingService.RecalculateAsync(review.BookId, cancellationToken);
         await transaction.CommitAsync(CancellationToken.None);
 
         InvalidateBookCache();
+    }
+
+    /// <summary>
+    /// Giữ lock order Book → Review: đọc BookId không tracking, khóa dòng Book, rồi mới load review để sửa.
+    /// Review của người khác trả NotFound như review không tồn tại để không lộ sự tồn tại của nó.
+    /// </summary>
+    private async Task<Review> LockAndLoadOwnReviewAsync(Guid reviewId, Guid userId, CancellationToken cancellationToken)
+    {
+        var bookId = await db.Reviews.AsNoTracking()
+                         .Where(r => r.Id == reviewId && r.UserId == userId)
+                         .Select(r => (Guid?)r.BookId)
+                         .SingleOrDefaultAsync(cancellationToken)
+                     ?? throw new NotFoundException(ReviewNotFound);
+
+        await LockBookOrThrowAsync(bookId, cancellationToken);
+
+        // Đọc lại sau khi có khóa: review có thể đã bị xóa bởi request song song trong lúc chờ khóa.
+        return await db.Reviews.SingleOrDefaultAsync(r => r.Id == reviewId && r.UserId == userId, cancellationToken)
+               ?? throw new NotFoundException(ReviewNotFound);
     }
 
     private async Task LockBookOrThrowAsync(Guid bookId, CancellationToken cancellationToken)
@@ -150,16 +167,20 @@ public class ReviewService(
             throw new NotFoundException("Không tìm thấy sách.");
     }
 
-    private Task<bool> HasCompletedOrderWithBookAsync(Guid userId, Guid bookId, CancellationToken cancellationToken) =>
-        db.Orders.AsNoTracking().AnyAsync(
-            o => o.UserId == userId && o.Status == OrderStatus.Completed && o.Items.Any(i => i.BookId == bookId),
-            cancellationToken);
+    // PRD: Review.OrderId = đơn Completed gần nhất chứa sách. Completed là trạng thái cuối nên UpdatedAt chính là lúc hoàn tất.
+    private Task<Guid?> FindLatestCompletedOrderWithBookAsync(Guid userId, Guid bookId, CancellationToken cancellationToken) =>
+        db.Orders.AsNoTracking()
+            .Where(o => o.UserId == userId && o.Status == OrderStatus.Completed && o.Items.Any(i => i.BookId == bookId))
+            .OrderByDescending(o => o.UpdatedAt).ThenByDescending(o => o.Id)
+            .Select(o => (Guid?)o.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
     private async Task<ReviewResponse> ToResponseAsync(Review review, CancellationToken cancellationToken)
     {
         var name = await db.Users.AsNoTracking().Where(u => u.Id == review.UserId)
             .Select(u => u.FullName).SingleAsync(cancellationToken);
-        return new ReviewResponse(review.Id, review.BookId, review.Rating, review.Comment, name, review.CreatedAt, review.UpdatedAt);
+        return new ReviewResponse(
+            review.Id, review.BookId, review.Rating, review.Title, review.Content, name, review.CreatedAt, review.UpdatedAt);
     }
 
     private Guid RequireUserId() => currentUser.UserId ?? throw new UnauthorizedException("Chưa đăng nhập.");
