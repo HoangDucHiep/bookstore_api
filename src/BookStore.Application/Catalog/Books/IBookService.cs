@@ -11,6 +11,9 @@ public interface IBookService
     Task<PagedResult<BookListItemResponse>> GetNewestAsync(FeaturedBooksQuery query, CancellationToken cancellationToken);
     Task<BookDetailResponse> GetAsync(Guid id, CancellationToken cancellationToken);
     Task<BookDetailResponse> GetBySlugAsync(string slug, CancellationToken cancellationToken);
+
+    /// <summary>Guid thì tra theo ID, còn lại tra theo slug; không thấy thì NotFound.</summary>
+    Task<BookDetailResponse> GetByIdOrSlugAsync(string idOrSlug, CancellationToken cancellationToken);
     Task<BookDetailResponse> CreateAsync(BookRequest request, CancellationToken cancellationToken);
     Task<BookDetailResponse> UpdateAsync(Guid id, BookRequest request, CancellationToken cancellationToken);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken);

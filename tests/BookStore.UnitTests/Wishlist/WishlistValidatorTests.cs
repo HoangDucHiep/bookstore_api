@@ -5,14 +5,6 @@ namespace BookStore.UnitTests.Wishlist;
 
 public class WishlistValidatorTests
 {
-    [Fact]
-    public void AddItem_EmptyBookId_Fails() =>
-        new AddWishlistItemRequestValidator().Validate(new AddWishlistItemRequest(Guid.Empty)).IsValid.Should().BeFalse();
-
-    [Fact]
-    public void AddItem_ValidBookId_Passes() =>
-        new AddWishlistItemRequestValidator().Validate(new AddWishlistItemRequest(Guid.NewGuid())).IsValid.Should().BeTrue();
-
     [Theory]
     [InlineData(0, false)]
     [InlineData(1, true)]

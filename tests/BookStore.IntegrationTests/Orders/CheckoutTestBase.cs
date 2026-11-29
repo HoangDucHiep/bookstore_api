@@ -20,7 +20,7 @@ namespace BookStore.IntegrationTests.Orders;
 /// <summary>Helper dựng catalog, giỏ, địa chỉ, coupon và gọi checkout cho các test đơn hàng.</summary>
 public abstract class CheckoutTestBase(PostgresFixture postgres) : CatalogApiTestBase(postgres)
 {
-    protected const string CheckoutUrl = "/api/v1/orders/checkout";
+    protected const string CheckoutUrl = "/api/v1/orders";
     protected const string OrdersUrl = "/api/v1/orders";
     private const string CartItemsUrl = "/api/v1/cart/items";
 
