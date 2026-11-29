@@ -113,4 +113,42 @@ public class UserTests
 
         user.AvatarUrl.Should().BeNull();
     }
+
+    [Fact]
+    public void Lock_Customer_DeactivatesAndBlocksSignIn()
+    {
+        var user = User.Register("an@example.com", "hash", "An", DateTime.UtcNow);
+        user.ConfirmEmail();
+
+        user.Lock();
+
+        user.IsActive.Should().BeFalse();
+        user.CanSignIn.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Lock_Admin_Throws_AndStaysActive()
+    {
+        var admin = User.CreateAdmin("admin@example.com", "hash", "Admin", DateTime.UtcNow);
+
+        var act = admin.Lock;
+
+        act.Should().Throw<DomainException>();
+        admin.IsActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Unlock_LockedCustomer_ReactivatesAndIsIdempotent()
+    {
+        var user = User.Register("an@example.com", "hash", "An", DateTime.UtcNow);
+        user.ConfirmEmail();
+        user.Lock();
+        user.Lock();
+
+        user.Unlock();
+        user.Unlock();
+
+        user.IsActive.Should().BeTrue();
+        user.CanSignIn.Should().BeTrue();
+    }
 }
