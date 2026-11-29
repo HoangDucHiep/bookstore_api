@@ -1,5 +1,6 @@
 using BookStore.Domain.Catalog;
 using BookStore.Domain.Coupons;
+using BookStore.Domain.Email;
 using BookStore.Domain.Orders;
 using BookStore.Domain.Reviews;
 using BookStore.Domain.Shopping;
@@ -27,6 +28,7 @@ public interface IAppDbContext
     DbSet<Coupon> Coupons { get; }
     DbSet<CouponUsage> CouponUsages { get; }
     DbSet<WishlistItem> WishlistItems { get; }
+    DbSet<EmailOutbox> EmailOutbox { get; }
     DbSet<Order> Orders { get; }
     DbSet<OrderItem> OrderItems { get; }
     DbSet<PaymentTransaction> PaymentTransactions { get; }
