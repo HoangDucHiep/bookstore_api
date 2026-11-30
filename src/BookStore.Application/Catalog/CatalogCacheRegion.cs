@@ -5,4 +5,5 @@ public enum CatalogCacheRegion
 {
     Categories = 0,
     Books = 1,
+    Locations = 2,
 }

@@ -1,4 +1,5 @@
 using BookStore.Application.Addresses;
+using BookStore.Application.Locations;
 using BookStore.Application.Auth;
 using BookStore.Application.Carts;
 using BookStore.Application.Catalog.Authors;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordService, PasswordService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IAddressService, AddressService>();
+        services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IAuthorService, AuthorService>();
         services.AddScoped<IPublisherService, PublisherService>();

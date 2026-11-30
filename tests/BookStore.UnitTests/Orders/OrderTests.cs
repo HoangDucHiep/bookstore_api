@@ -8,7 +8,7 @@ public class OrderTests
 {
     private static readonly DateTime Now = new(2026, 11, 28, 3, 0, 0, DateTimeKind.Utc);
     private static readonly ShippingAddressSnapshot Address =
-        new("Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy");
+        new("Nguyễn An", "0901234567", "Hà Nội", "Dịch Vọng", "1 Xuân Thủy");
 
     private static OrderLine Line(decimal price = 100_000m, int quantity = 2) =>
         new(Guid.NewGuid(), "Dế Mèn", price, quantity);
@@ -63,8 +63,8 @@ public class OrderTests
 
         order.ReceiverName.Should().Be("Nguyễn An");
         order.ReceiverPhone.Should().Be("0901234567");
-        (order.Province, order.District, order.Ward, order.Street)
-            .Should().Be(("Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy"));
+        (order.Province, order.Ward, order.AddressLine)
+            .Should().Be(("Hà Nội", "Dịch Vọng", "1 Xuân Thủy"));
     }
 
     [Fact]

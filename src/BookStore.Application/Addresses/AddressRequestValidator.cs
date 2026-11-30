@@ -9,9 +9,8 @@ public class AddressRequestValidator : AbstractValidator<AddressRequest>
     {
         RuleFor(x => x.ReceiverName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Phone).NotEmpty().MustBeVietnamPhone();
-        RuleFor(x => x.Province).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.District).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Ward).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Street).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.ProvinceCode).NotEmpty().MaximumLength(10);
+        RuleFor(x => x.WardCode).NotEmpty().MaximumLength(10);
+        RuleFor(x => x.AddressLine).NotEmpty().MaximumLength(200);
     }
 }

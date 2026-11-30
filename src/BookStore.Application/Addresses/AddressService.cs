@@ -22,7 +22,7 @@ public class AddressService(IAppDbContext db, ICurrentUser currentUser, IClock c
             .OrderByDescending(a => a.IsDefault).ThenByDescending(a => a.CreatedAt).ThenBy(a => a.Id)
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
             .Select(a => new AddressResponse(
-                a.Id, a.ReceiverName, a.Phone, a.Province, a.District, a.Ward, a.Street, a.IsDefault, a.CreatedAt))
+                a.Id, a.ReceiverName, a.Phone, a.ProvinceCode, a.Province!.Name, a.WardCode, a.Ward!.Name, a.AddressLine, a.IsDefault, a.CreatedAt))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<AddressResponse>(items, query.Page, query.PageSize, total);
@@ -34,7 +34,7 @@ public class AddressService(IAppDbContext db, ICurrentUser currentUser, IClock c
         return await db.Addresses.AsNoTracking()
                    .Where(a => a.Id == id && a.UserId == userId)
                    .Select(a => new AddressResponse(
-                       a.Id, a.ReceiverName, a.Phone, a.Province, a.District, a.Ward, a.Street, a.IsDefault, a.CreatedAt))
+                       a.Id, a.ReceiverName, a.Phone, a.ProvinceCode, a.Province!.Name, a.WardCode, a.Ward!.Name, a.AddressLine, a.IsDefault, a.CreatedAt))
                    .SingleOrDefaultAsync(cancellationToken)
                ?? throw new NotFoundException("Không tìm thấy địa chỉ.");
     }
@@ -43,31 +43,33 @@ public class AddressService(IAppDbContext db, ICurrentUser currentUser, IClock c
         InTransactionAsync(async () =>
         {
             var userId = RequireUserId();
+            var (provinceName, wardName) = await ResolveLocationAsync(request, cancellationToken);
             var hasAny = await db.Addresses.AnyAsync(a => a.UserId == userId, cancellationToken);
             var makeDefault = request.IsDefault || !hasAny;
             if (makeDefault)
                 await ClearCurrentDefaultAsync(userId, exceptId: null, cancellationToken);
 
             var address = Address.Create(
-                userId, request.ReceiverName, request.Phone, request.Province, request.District,
-                request.Ward, request.Street, makeDefault, clock.UtcNow);
+                userId, request.ReceiverName, request.Phone, request.ProvinceCode,
+                request.WardCode, request.AddressLine, makeDefault, clock.UtcNow);
             db.Addresses.Add(address);
             await db.SaveChangesAsync(cancellationToken);
-            return ToResponse(address);
+            return ToResponse(address, provinceName, wardName);
         }, cancellationToken);
 
     public Task<AddressResponse> UpdateAsync(Guid id, AddressRequest request, CancellationToken cancellationToken) =>
         InTransactionAsync(async () =>
         {
             var address = await FindOwnedAsync(id, cancellationToken);
-            address.Update(request.ReceiverName, request.Phone, request.Province, request.District, request.Ward, request.Street);
+            var (provinceName, wardName) = await ResolveLocationAsync(request, cancellationToken);
+            address.Update(request.ReceiverName, request.Phone, request.ProvinceCode, request.WardCode, request.AddressLine);
             if (request.IsDefault && !address.IsDefault)
             {
                 await ClearCurrentDefaultAsync(address.UserId, address.Id, cancellationToken);
                 address.MakeDefault();
             }
             await db.SaveChangesAsync(cancellationToken);
-            return ToResponse(address);
+            return ToResponse(address, provinceName, wardName);
         }, cancellationToken);
 
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken) =>
@@ -145,6 +147,27 @@ public class AddressService(IAppDbContext db, ICurrentUser currentUser, IClock c
 
     private Guid RequireUserId() => currentUser.UserId ?? throw new UnauthorizedException("Chưa đăng nhập.");
 
-    private static AddressResponse ToResponse(Address a) =>
-        new(a.Id, a.ReceiverName, a.Phone, a.Province, a.District, a.Ward, a.Street, a.IsDefault, a.CreatedAt);
+    /// <summary>Phường/xã phải tồn tại và thuộc đúng tỉnh được chọn; trả về tên để dựng response không cần query lại.</summary>
+    private async Task<(string ProvinceName, string WardName)> ResolveLocationAsync(
+        AddressRequest request, CancellationToken cancellationToken)
+    {
+        var provinceCode = request.ProvinceCode.Trim();
+        var wardCode = request.WardCode.Trim();
+
+        var location = await db.Wards.AsNoTracking()
+            .Where(w => w.Code == wardCode && w.ProvinceCode == provinceCode)
+            .Select(w => new { WardName = w.Name, ProvinceName = w.Province!.Name })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (location is null)
+            throw new ValidationException(new Dictionary<string, string[]>
+            {
+                ["WardCode"] = ["Phường/xã không tồn tại hoặc không thuộc tỉnh/thành đã chọn."],
+            });
+
+        return (location.ProvinceName, location.WardName);
+    }
+
+    private static AddressResponse ToResponse(Address a, string provinceName, string wardName) =>
+        new(a.Id, a.ReceiverName, a.Phone, a.ProvinceCode, provinceName, a.WardCode, wardName,
+            a.AddressLine, a.IsDefault, a.CreatedAt);
 }

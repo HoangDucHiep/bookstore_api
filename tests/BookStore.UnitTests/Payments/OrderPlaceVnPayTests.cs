@@ -12,7 +12,7 @@ public class OrderPlaceVnPayTests
 {
     private static readonly DateTime Now = new(2026, 11, 28, 3, 0, 0, DateTimeKind.Utc);
     private static readonly ShippingAddressSnapshot Address =
-        new("Nguyễn An", "0901234567", "Hà Nội", "Cầu Giấy", "Dịch Vọng", "1 Xuân Thủy");
+        new("Nguyễn An", "0901234567", "Hà Nội", "Dịch Vọng", "1 Xuân Thủy");
 
     private static readonly OrderLine[] Lines = [new(Guid.NewGuid(), "Dế Mèn", 100_000m, 2)];
 

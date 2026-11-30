@@ -39,7 +39,7 @@ public class AddressTests(PostgresFixture postgres) : ProfileAndAddressTestBase(
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = (await response.Content.ReadFromJsonAsync<AddressResponse>())!;
-        body.Street.Should().Be("1 Xuân Thủy");
+        body.AddressLine.Should().Be("1 Xuân Thủy");
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class AddressTests(PostgresFixture postgres) : ProfileAndAddressTestBase(
         var login = await SignUpAndLoginAsync("an@example.com");
 
         var response = await SendAsync(HttpMethod.Post, Addresses, login.AccessToken,
-            new AddressRequest("", "123", "", "", "", "", false));
+            new AddressRequest("", "123", "", "", "", false));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -111,7 +111,7 @@ public class AddressTests(PostgresFixture postgres) : ProfileAndAddressTestBase(
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var stored = await Db.Addresses.AsNoTracking().SingleAsync();
-        stored.Street.Should().Be("99 Đường Mới");
+        stored.AddressLine.Should().Be("99 Đường Mới");
         stored.ReceiverName.Should().Be("Bình");
         stored.IsDefault.Should().BeTrue();
     }
@@ -200,7 +200,7 @@ public class AddressTests(PostgresFixture postgres) : ProfileAndAddressTestBase(
         (await SendAsync(HttpMethod.Delete, $"{Addresses}/{anAddress.Id}", binh.AccessToken))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await ListAddressesAsync(binh.AccessToken)).Should().BeEmpty();
-        (await Db.Addresses.AsNoTracking().SingleAsync()).Street.Should().Be("1 Xuân Thủy");
+        (await Db.Addresses.AsNoTracking().SingleAsync()).AddressLine.Should().Be("1 Xuân Thủy");
     }
 
     [Fact]
@@ -298,5 +298,53 @@ public class AddressTests(PostgresFixture postgres) : ProfileAndAddressTestBase(
         responses.Should().OnlyContain(r =>
             r.StatusCode == HttpStatusCode.Created || r.StatusCode == HttpStatusCode.Conflict);
         (await Db.Addresses.AsNoTracking().CountAsync(a => a.IsDefault)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Create_ValidLocation_ReturnsProvinceAndWardNames()
+    {
+        var login = await SignUpAndLoginAsync("an@example.com");
+
+        var response = await SendAsync(HttpMethod.Post, Addresses, login.AccessToken, NewAddress());
+
+        var body = (await response.Content.ReadFromJsonAsync<AddressResponse>())!;
+        (body.ProvinceCode, body.ProvinceName, body.WardCode, body.WardName).Should().Be(
+            (TestLocations.HanoiCode, TestLocations.HanoiName, TestLocations.CauGiayWardCode, TestLocations.CauGiayWardName));
+    }
+
+    [Fact]
+    public async Task Create_WardOfAnotherProvince_Returns400AndSavesNothing()
+    {
+        var login = await SignUpAndLoginAsync("an@example.com");
+
+        var response = await SendAsync(HttpMethod.Post, Addresses, login.AccessToken,
+            NewAddress() with { ProvinceCode = TestLocations.HanoiCode, WardCode = TestLocations.SaiGonWardCode });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Db.Addresses.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Create_UnknownWard_Returns400()
+    {
+        var login = await SignUpAndLoginAsync("an@example.com");
+
+        var response = await SendAsync(HttpMethod.Post, Addresses, login.AccessToken,
+            NewAddress() with { WardCode = "999999" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Update_WardOfAnotherProvince_Returns400AndKeepsOldLocation()
+    {
+        var login = await SignUpAndLoginAsync("an@example.com");
+        var address = await CreateAddressAsync(login.AccessToken);
+
+        var response = await SendAsync(HttpMethod.Put, $"{Addresses}/{address.Id}", login.AccessToken,
+            NewAddress() with { WardCode = TestLocations.SaiGonWardCode });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Db.Addresses.AsNoTracking().SingleAsync()).WardCode.Should().Be(TestLocations.CauGiayWardCode);
     }
 }
