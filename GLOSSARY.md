@@ -94,6 +94,17 @@ _Avoid_: Void, abort
 Việc hệ thống tự kết thúc **Order** VNPay chưa thanh toán khi quá hạn; hoàn tồn kho và thực hiện **Coupon Release**. Khác với **Cancellation** vì không ai chủ động hủy.
 _Avoid_: Timeout, auto-cancel
 
+## Address
+
+**Tỉnh/Thành (Province)**:
+Đơn vị hành chính cấp 1 trong mô hình hai cấp sau sáp nhập ngày 1/7/2025; dữ liệu nằm trong bảng tra cứu `Provinces` (34 tỉnh/thành), seed từ `src/BookStore.Infrastructure/Persistence/Seed/Data/vn-administrative-units.json`.
+
+**Phường/Xã (Ward)**:
+Đơn vị hành chính cấp 2 thuộc một **Province** trong mô hình sau sáp nhập ngày 1/7/2025; có 3.321 đơn vị và không còn cấp quận/huyện. Dữ liệu nằm trong bảng tra cứu `Wards`, seed cùng file JSON.
+
+**AddressLine**:
+Phần địa chỉ gồm số nhà và tên đường.
+
 ## Payment
 
 **Payment Method**:
@@ -119,6 +130,11 @@ _Avoid_: Delayed payment
 **Revenue**:
 Tổng tiền của các **Order** đã trả tiền, trừ đơn đã hoàn và **Late Payment**, tính theo ngày trả tiền (giờ Việt Nam).
 _Avoid_: Sales, turnover, GMV
+
+## Maintenance
+
+**Data cleanup job (DataCleanupWorker)**:
+Job chạy mỗi giờ để xóa token hết hạn/đã dùng sau 7 ngày lưu giữ, email `Sent` sau 30 ngày và `Failed` sau 90 ngày; xóa **Book**/**Coupon** đã xóa mềm sau 30 ngày nếu không còn tham chiếu; chuyển Payment Attempt `Pending` cũ hơn 24 giờ thành `Expired` khi đơn không còn chờ thanh toán. IPN thành công đến muộn trên Attempt `Expired` vẫn được xử lý theo ADR 0001.
 
 ## Review
 
