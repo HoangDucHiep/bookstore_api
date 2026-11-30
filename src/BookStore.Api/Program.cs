@@ -4,6 +4,7 @@ using BookStore.Api.Middleware;
 using BookStore.Api.Validation;
 using BookStore.Application;
 using BookStore.Application.Auth;
+using BookStore.Application.Maintenance;
 using BookStore.Application.Orders;
 using BookStore.Infrastructure;
 using BookStore.Infrastructure.Storage;
@@ -32,6 +33,11 @@ builder.Services.AddOptions<OrderOptions>()
         $"Order:PendingExpiryMinutes phải từ 1 đến {OrderOptions.MaxPendingExpiryMinutes}.")
     .Validate(o => o.ExpiryJobIntervalSeconds > 0 && o.ExpiryJobBatchSize is > 0 and <= OrderOptions.MaxExpiryJobBatchSize,
         $"Order:ExpiryJobIntervalSeconds phải lớn hơn 0 và Order:ExpiryJobBatchSize phải từ 1 đến {OrderOptions.MaxExpiryJobBatchSize}.")
+    .ValidateOnStart();
+builder.Services.AddOptions<DataCleanupOptions>()
+    .Bind(builder.Configuration.GetSection(DataCleanupOptions.SectionName))
+    .Validate(o => o.IsValid(),
+        $"Cleanup:* phải lớn hơn 0 và Cleanup:BatchSize không quá {DataCleanupOptions.MaxBatchSize}.")
     .ValidateOnStart();
 builder.Services.AddAppAuthentication();
 builder.Services.AddAppForwardedHeaders(builder.Configuration);

@@ -93,7 +93,8 @@ public class VnPayIpnService(
             return VnPayIpnResult.InvalidAmount;
         }
 
-        if (attempt.Status != PaymentTransactionStatus.Pending)
+        // Attempt Expired (job dọn dẹp) vẫn được xử lý: IPN thành công đến muộn không được bị bỏ qua (ADR 0001).
+        if (attempt.IsProcessed)
             return VnPayIpnResult.AlreadyConfirmed;
 
         if (callback.IsSuccess)

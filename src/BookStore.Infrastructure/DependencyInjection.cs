@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IEmailOutboxProcessor, EmailOutboxProcessor>();
         services.AddHostedService<EmailOutboxWorker>();
         services.AddHostedService<ExpireOrdersWorker>();
+        services.AddHostedService<DataCleanupWorker>();
         services.AddOptions<JwtOptions>().Bind(config.GetSection(JwtOptions.SectionName)).ValidateOnStart();
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
         services.AddSingleton<ITokenService, JwtTokenService>();
