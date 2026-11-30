@@ -14,7 +14,8 @@ RESTful backend API cho cửa hàng sách trực tuyến, xây dựng bằng **A
 - Đăng ký tài khoản, xác nhận email qua token dùng một lần (lưu hash SHA-256), gửi lại email xác nhận.
 - Đăng nhập JWT Access Token (mặc định 15 phút) + Refresh Token (mặc định 7 ngày, lưu hash SHA-256 trong DB) có **rotation**; phát hiện dùng lại token đã bị thay sẽ thu hồi toàn bộ refresh token của user ([ADR 0002](docs/adr/0002-refresh-token-reuse-revokes-all-tokens.md)).
 - Đăng xuất (thu hồi refresh token), quên mật khẩu, đặt lại mật khẩu, đổi mật khẩu.
-- Xem/cập nhật hồ sơ cá nhân, upload/xóa ảnh đại diện; CRUD địa chỉ giao hàng và đặt địa chỉ mặc định.
+- Xem/cập nhật hồ sơ cá nhân, upload/xóa ảnh đại diện; CRUD địa chỉ giao hàng và đặt địa chỉ mặc định. Địa chỉ dùng **hệ thống hành chính 2 cấp sau sáp nhập (1/7/2025)**: Tỉnh/Thành → Phường/Xã (34 tỉnh/thành, 3.321 phường/xã, không còn quận/huyện) kèm `AddressLine` (số nhà + đường); phường/xã phải thuộc đúng tỉnh đã chọn.
+- Danh mục hành chính công khai (không phân trang vì dữ liệu nhỏ, cố định): `GET /api/v1/provinces`, `GET /api/v1/provinces/{code}/wards`; dữ liệu được seed idempotent từ file JSON nhúng sẵn khi khởi động.
 
 ### Catalog & Upload ảnh
 - Public: tìm kiếm sách theo tiêu đề/tác giả/ISBN, lọc theo danh mục (gồm cả danh mục con), tác giả, nhà xuất bản, khoảng giá, trạng thái còn hàng, điểm đánh giá tối thiểu; sắp xếp và phân trang (`page`, `pageSize` mặc định 20, tối đa 100).
@@ -35,6 +36,7 @@ RESTful backend API cho cửa hàng sách trực tuyến, xây dựng bằng **A
 - Thanh toán VNPay: `POST /api/v1/payments/vnpay/create` tạo `PaymentTransaction` với `TxnRef` duy nhất cho mỗi lần thử và trả `paymentUrl` ký HMAC-SHA512; `GET /api/v1/payments/vnpay/return` chỉ xác thực chữ ký để hiển thị; `GET /api/v1/payments/vnpay/ipn` là nguồn sự thật duy nhất cập nhật đơn/giao dịch (idempotent, lưu `RawData`, xử lý thanh toán đến muộn theo [ADR 0001](docs/adr/0001-late-vnpay-payment-on-expired-order.md)).
 - Hủy đơn (Customer hủy đơn VNPay `Pending` hoặc COD `Processing`; Admin hủy đơn `Pending`/`Processing`, đơn đã `Paid` chuyển `Refunded`) và hoàn tồn kho + hoàn lượt coupon trong transaction. Admin chuyển trạng thái đơn qua `PUT /api/v1/admin/orders/{id}/status` với `status` là `Shipping`, `Completed` hoặc `Cancelled` (kèm `reason` khi hủy), theo đúng state machine.
 - Job nền hết hạn đơn (`ExpireOrdersWorker`): định kỳ quét đơn VNPay `Pending` + `Unpaid` quá `ExpiresAt`, khóa từng đơn trong transaction riêng để chuyển `Expired`, hoàn tồn kho, hoàn lượt coupon và ghi email thông báo.
+- Job nền dọn dẹp dữ liệu (`DataCleanupWorker`, mỗi giờ, theo lô): xóa refresh token/email token hết hạn quá 7 ngày (refresh token đã thu hồi nhưng còn hạn được giữ lại để phát hiện dùng lại token, ADR 0002); xóa email `Sent` sau 30 ngày và `Failed` sau 90 ngày (nội dung email được xóa ngay khi gửi xong vì chứa token); xóa hẳn Book/Coupon đã xóa mềm quá 30 ngày nếu không còn đơn, review hay lượt dùng coupon tham chiếu (kèm xóa ảnh trên storage, best-effort); chuyển giao dịch VNPay `Pending` quá 24 giờ của đơn không còn chờ thanh toán sang `Expired` (IPN thành công đến muộn vẫn được ghi nhận, ADR 0001).
 - Review: Customer có đơn `Completed` chứa sách mới được đánh giá (`POST /api/v1/books/{id}/reviews`, 1–5 sao, tiêu đề và nội dung tùy chọn, 1 review/sách/user, gắn với đơn `Completed` gần nhất chứa sách); sửa/xóa review của mình qua `PUT`/`DELETE /api/v1/reviews/{id}` (trừ review đang bị ẩn); tự động tính lại `AverageRating` và `ReviewCount` trong cùng transaction; Admin ẩn/hiện review qua `PUT /api/v1/admin/reviews/{id}/visibility` với `status` là `Visible` hoặc `Hidden`.
 
 ### Email Outbox, Thống kê Admin & Vận hành
@@ -92,6 +94,9 @@ erDiagram
     Users ||--o{ RefreshTokens : has
     Users ||--o{ EmailTokens : has
     Users ||--o{ Addresses : has
+    Provinces ||--o{ Wards : contains
+    Provinces ||--o{ Addresses : province
+    Wards ||--o{ Addresses : ward
     Users ||--o| Carts : owns
     Users ||--o{ WishlistItems : saves
     Users ||--o{ Orders : places
@@ -154,12 +159,22 @@ erDiagram
         uuid UserId FK
         string ReceiverName
         string Phone
-        string Province
-        string District
-        string Ward
-        string Street
+        string ProvinceCode FK
+        string WardCode FK
+        string AddressLine
         bool IsDefault
         datetime CreatedAt
+    }
+
+    Provinces {
+        string Code PK
+        string Name
+    }
+
+    Wards {
+        string Code PK
+        string Name
+        string ProvinceCode FK
     }
 
     Categories {
@@ -512,6 +527,12 @@ Xem file mẫu [.env.example](.env.example) và các tài liệu cấu hình chi
 | `Order__PendingExpiryMinutes` | `15` (1–1440) | Số phút giữ đơn VNPay `Pending` trước khi hết hạn | [docs/vnpay-configuration.md](docs/vnpay-configuration.md) |
 | `Order__ExpiryJobIntervalSeconds` | `60` *(PR #61)* | Chu kỳ chạy job hết hạn đơn | — |
 | `Order__ExpiryJobBatchSize` | `50` (tối đa 500) *(PR #61)* | Số đơn tối đa xử lý mỗi lô trong job hết hạn | — |
+| `Cleanup__IntervalMinutes` | `60` | Chu kỳ chạy job dọn dẹp dữ liệu | — |
+| `Cleanup__BatchSize` | `500` (tối đa 5000) | Số dòng tối đa xử lý mỗi lô | — |
+| `Cleanup__TokenRetentionDays` | `7` | Giữ refresh/email token đã hết hạn thêm bao nhiêu ngày | — |
+| `Cleanup__OutboxSentRetentionDays` / `Cleanup__OutboxFailedRetentionDays` | `30` / `90` | Số ngày giữ email outbox đã gửi / gửi lỗi | — |
+| `Cleanup__SoftDeleteRetentionDays` | `30` | Số ngày giữ Book/Coupon đã xóa mềm trước khi xóa hẳn | — |
+| `Cleanup__StalePaymentHours` | `24` | Sau bao nhiêu giờ giao dịch VNPay `Pending` bị đánh dấu `Expired` | — |
 | `Shipping__Fee` | `30000` | Phí giao hàng cố định (VND) | — |
 | `Shipping__FreeThreshold` | `300000` | Ngưỡng subtotal sau giảm được miễn phí ship (VND) | — |
 | `CatalogCache__Expiration` | `00:05:00` | Thời gian sống cache danh mục & sách nổi bật | — |
@@ -557,6 +578,8 @@ Khi build/test ở cấu hình `Release`, cần đặt `SixLaborsLicenseKey` the
 - **Lưu trữ & SMTP trên nền tảng free tier:** nhiều dịch vụ free tier chặn cổng SMTP và xóa file local khi restart container; ở production nên chuyển sang `Email__Provider=Resend` và `Storage__Provider=R2`, đồng thời lưu ý cold start khi free tier ngủ.
 - **Access token sau khi khóa user:** khóa tài khoản thu hồi ngay mọi refresh token, nhưng access token JWT đã phát vẫn dùng được tới khi hết hạn (tối đa 15 phút).
 - **Job nền chạy nhiều instance:** `EmailOutboxWorker` và `ExpireOrdersWorker` chưa có khóa giữa nhiều instance (ví dụ `SELECT ... FOR UPDATE SKIP LOCKED`), nên chạy nhiều bản API cùng lúc có thể gửi email trùng. Bản deploy hiện chỉ chạy một instance.
+- **Job dọn dẹp:** email gửi lỗi (`Failed`) vẫn giữ nội dung, có thể chứa token, tới khi bị xóa sau 90 ngày; giao dịch VNPay `Expired` không bị xóa vì là dấu vết đối soát.
+- **Địa chỉ cũ:** migration sang địa chỉ 2 cấp xóa toàn bộ địa chỉ đã lưu của user (không ánh xạ được text tự do sang mã tỉnh/phường); snapshot địa chỉ trong đơn cũ vẫn giữ nguyên.
 - **Rate limiter trên IPN:** giới hạn chung (100 request/phút/IP) vẫn áp lên `GET /api/v1/payments/vnpay/ipn`; nếu VNPay gọi dồn nhiều IPN từ cùng IP thì có thể bị chặn tạm thời và VNPay sẽ gọi lại.
 
 ---
