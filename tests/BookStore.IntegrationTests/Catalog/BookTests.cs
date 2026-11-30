@@ -9,6 +9,7 @@ using BookStore.Application.Common.Models;
 using BookStore.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BookStore.IntegrationTests.Catalog;
 
@@ -255,6 +256,20 @@ public class BookTests(PostgresFixture postgres) : CatalogApiTestBase(postgres)
 
         var ex = await act.Should().ThrowAsync<DbUpdateException>();
         ex.Which.InnerException.Should().BeAssignableTo<DbException>().Which.SqlState.Should().Be("23514");
+    }
+
+    [Fact]
+    public async Task Stock_SetNegativeViaSql_ViolatesCheckConstraint()
+    {
+        var admin = await LoginAsAdminAsync();
+        var refs = await CreateRefsAsync(admin);
+        var book = await CreateBookAsync(admin, Request(refs));
+
+        var act = () => Db.Database.ExecuteSqlInterpolatedAsync(
+            $"""UPDATE "Books" SET "Stock" = -1 WHERE "Id" = {book.Id}""");
+
+        var ex = await act.Should().ThrowAsync<PostgresException>();
+        ex.Which.SqlState.Should().Be("23514");
     }
 
     [Fact]
