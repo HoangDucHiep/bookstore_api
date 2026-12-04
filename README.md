@@ -391,6 +391,9 @@ Khi chạy Docker Compose hoặc bật `DemoSeed` (chỉ áp dụng ở `Develop
 | **Coupon `WELCOME10`** | Giảm 10%, tối đa 50.000đ, đơn tối thiểu 100.000đ | Không giới hạn tổng lượt, tối đa 1 lượt/khách |
 | **Coupon `BOOK20K`** | Giảm 20.000đ, đơn tối thiểu 150.000đ | Giới hạn 200 lượt, tối đa 2 lượt/khách |
 | **Coupon `VIP25`** | Giảm 25%, tối đa 100.000đ, đơn tối thiểu 300.000đ | Giới hạn 50 lượt, tối đa 1 lượt/khách |
+| **Coupon `SUMMER15`** | Giảm 15%, tối đa 60.000đ, đơn tối thiểu 200.000đ | Giới hạn 300 lượt, tối đa 1 lượt/khách |
+| **Coupon `TECH50K`** | Giảm 50.000đ, đơn tối thiểu 500.000đ | Giới hạn 100 lượt, tối đa 1 lượt/khách |
+| **Coupon `NEWUSER30`** | Giảm 30.000đ, đơn tối thiểu 200.000đ | Không giới hạn tổng lượt, tối đa 1 lượt/khách |
 
 ---
 
@@ -413,7 +416,7 @@ Xem file mẫu [.env.example](.env.example).
 | `Auth__ResetPasswordUrl` | `http://localhost:3000/reset-password` | URL nhận `?token=...` để đặt lại mật khẩu |
 | `Admin__Email` / `Admin__Password` | Để trống = không seed | Tài khoản Admin seed khi khởi động |
 | `Database__AutoMigrate` | `false` (`true` trong Docker Compose) | Tự chạy `MigrateAsync()` khi khởi động |
-| `DemoSeed__Enabled` | `false` (`true` trong Docker Compose) | Bật seed danh mục, 32 sách, coupon, customer |
+| `DemoSeed__Enabled` | `false` (`true` trong Docker Compose) | Bật seed danh mục, hơn 100 sách (ISBN, năm xuất bản, số trang và ảnh bìa lấy từ Open Library), coupon, customer |
 | `DemoSeed__CustomerEmail` / `DemoSeed__CustomerPassword` | Để trống = bỏ qua user demo | Tài khoản Customer demo |
 | `Email__Provider` | `Smtp` (`Smtp` hoặc `Resend`) | Kênh gửi email cho `EmailOutboxWorker` |
 | `Email__From` | `noreply@bookstore.local` | Địa chỉ người gửi (cần verify domain nếu dùng `Resend`) |

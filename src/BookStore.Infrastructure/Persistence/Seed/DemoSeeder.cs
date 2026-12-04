@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace BookStore.Infrastructure.Persistence.Seed;
 
 /// <summary>
-/// Tạo dữ liệu demo (danh mục, tác giả, nhà xuất bản, 30+ sách, coupon và 1 tài khoản khách hàng demo).
+/// Tạo dữ liệu demo (danh mục, tác giả, nhà xuất bản, 100+ sách kèm ảnh bìa, coupon và 1 tài khoản khách hàng demo).
 /// Idempotent và không bao giờ ghi đè dữ liệu đã tồn tại.
 /// </summary>
 public class DemoSeeder(
@@ -30,6 +30,7 @@ public class DemoSeeder(
         var authorIds = await EnsureAuthorsAsync(now, cancellationToken);
         var publisherIds = await EnsurePublishersAsync(now, cancellationToken);
         await EnsureBooksAsync(categoryIds, authorIds, publisherIds, now, cancellationToken);
+        await EnsureBookCoversAsync(now, cancellationToken);
         await EnsureCouponsAsync(now, cancellationToken);
         await EnsureCustomerAsync(now, cancellationToken);
     }
@@ -43,7 +44,7 @@ public class DemoSeeder(
         var bySlug = existing.ToDictionary(c => c.Slug, c => c.Id, StringComparer.OrdinalIgnoreCase);
         var existingNames = existing.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var parents = DemoCatalogData.Categories.Where(c => c.ParentSlug is null).ToList();
+        var parents = DemoCatalogData.AllCategories.Where(c => c.ParentSlug is null).ToList();
         var addedParents = 0;
         foreach (var seed in parents)
         {
@@ -60,7 +61,7 @@ public class DemoSeeder(
         if (addedParents > 0)
             await db.SaveChangesAsync(cancellationToken);
 
-        var children = DemoCatalogData.Categories.Where(c => c.ParentSlug is not null).ToList();
+        var children = DemoCatalogData.AllCategories.Where(c => c.ParentSlug is not null).ToList();
         var addedChildren = 0;
         foreach (var seed in children)
         {
@@ -89,7 +90,7 @@ public class DemoSeeder(
             .ToDictionaryAsync(a => a.Name, a => a.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
         var added = 0;
-        foreach (var seed in DemoCatalogData.Authors)
+        foreach (var seed in DemoCatalogData.AllAuthors)
         {
             if (byName.ContainsKey(seed.Name))
                 continue;
@@ -112,7 +113,7 @@ public class DemoSeeder(
             .ToDictionaryAsync(p => p.Name, p => p.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
         var added = 0;
-        foreach (var name in DemoCatalogData.Publishers)
+        foreach (var name in DemoCatalogData.AllPublishers)
         {
             if (byName.ContainsKey(name))
                 continue;
@@ -148,7 +149,7 @@ public class DemoSeeder(
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var added = 0;
-        foreach (var seed in DemoCatalogData.Books)
+        foreach (var seed in DemoCatalogData.AllBooks)
         {
             if (existingSlugs.Contains(seed.Slug) || existingIsbns.Contains(seed.Isbn))
                 continue;
@@ -193,6 +194,38 @@ public class DemoSeeder(
         }
     }
 
+    /// <summary>
+    /// Gắn ảnh bìa cho sách demo chưa có ảnh nào. Ảnh dẫn tới Open Library nên không đi qua IFileStorage;
+    /// sách đã có ảnh (do admin upload) thì giữ nguyên.
+    /// </summary>
+    private async Task EnsureBookCoversAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var slugs = DemoCatalogData.CoverIds.Keys.ToList();
+        var books = await db.Books.AsNoTracking()
+            .Where(b => slugs.Contains(b.Slug))
+            .Select(b => new { b.Id, b.Slug, HasImage = db.BookImages.Any(i => i.BookId == b.Id) })
+            .ToListAsync(cancellationToken);
+
+        var added = 0;
+        foreach (var book in books.Where(b => !b.HasImage))
+        {
+            var coverId = DemoCatalogData.CoverIds[book.Slug];
+            db.BookImages.Add(BookImage.Create(
+                book.Id,
+                $"https://covers.openlibrary.org/b/id/{coverId}-L.jpg",
+                $"https://covers.openlibrary.org/b/id/{coverId}-M.jpg",
+                sortOrder: 0,
+                isPrimary: true,
+                now));
+            added++;
+        }
+
+        if (added > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Đã seed {ImageCount} ảnh bìa sách demo.", added);
+        }
+    }
     private async Task EnsureCouponsAsync(DateTime now, CancellationToken cancellationToken)
     {
         // Đọc cả coupon đã xóa mềm để không tạo lại mã admin đã chủ động xóa.
@@ -202,7 +235,7 @@ public class DemoSeeder(
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var added = 0;
-        foreach (var seed in DemoCatalogData.Coupons)
+        foreach (var seed in DemoCatalogData.AllCoupons)
         {
             var code = CouponCode.Normalize(seed.Code);
             if (existingCodes.Contains(code))
