@@ -44,7 +44,8 @@ Backend RESTful API hoàn chỉnh cho hệ thống bán sách trực tuyến, x�
 Solution gồm 4 project chính và 2 test project theo Clean Architecture, tổ chức code **theo feature** (`Auth`, `Books`, `Cart`, `Orders`, `Payments`, `Reviews`, ...):
 
 ```text
-BookStore.slnx
+backend/
+├── BookStore.slnx
 ├── src/
 │   ├── BookStore.Domain/          # Entities, Enums, DomainException (không phụ thuộc project nào)
 │   ├── BookStore.Application/     # Services theo feature, DTOs (record), Validators, Interfaces
@@ -363,17 +364,17 @@ Yêu cầu [.NET 10 SDK](https://dotnet.microsoft.com/) và Docker.
 docker compose up -d db mailpit
 
 # 2. Cấu hình User Secrets tối thiểu
-dotnet user-secrets init --project src/BookStore.Api
-dotnet user-secrets set "Jwt:Issuer" "BookStore.Api" --project src/BookStore.Api
-dotnet user-secrets set "Jwt:Audience" "BookStore.Client" --project src/BookStore.Api
-dotnet user-secrets set "Jwt:Secret" "<dev-secret-at-least-32-characters-long>" --project src/BookStore.Api
-dotnet user-secrets set "Admin:Email" "admin@bookstore.local" --project src/BookStore.Api
-dotnet user-secrets set "Admin:Password" "Admin1234" --project src/BookStore.Api
-dotnet user-secrets set "DemoSeed:Enabled" "true" --project src/BookStore.Api
+dotnet user-secrets init --project backend/src/BookStore.Api
+dotnet user-secrets set "Jwt:Issuer" "BookStore.Api" --project backend/src/BookStore.Api
+dotnet user-secrets set "Jwt:Audience" "BookStore.Client" --project backend/src/BookStore.Api
+dotnet user-secrets set "Jwt:Secret" "<dev-secret-at-least-32-characters-long>" --project backend/src/BookStore.Api
+dotnet user-secrets set "Admin:Email" "admin@bookstore.local" --project backend/src/BookStore.Api
+dotnet user-secrets set "Admin:Password" "Admin1234" --project backend/src/BookStore.Api
+dotnet user-secrets set "DemoSeed:Enabled" "true" --project backend/src/BookStore.Api
 
 # 3. Migrate & chạy API
-dotnet ef database update -p src/BookStore.Infrastructure -s src/BookStore.Api
-dotnet run --project src/BookStore.Api
+dotnet ef database update -p backend/src/BookStore.Infrastructure -s backend/src/BookStore.Api
+dotnet run --project backend/src/BookStore.Api
 ```
 
 Truy cập Swagger tại `http://localhost:5018/swagger` và Mailpit tại `http://localhost:8025`.
@@ -451,13 +452,13 @@ Integration test dùng **Testcontainers** để tự khởi chạy container `po
 
 ```bash
 # Chạy toàn bộ unit test + integration test
-dotnet test
+dotnet test backend/BookStore.slnx
 
 # Chỉ chạy unit test (nhanh, không cần Docker — 706 tests)
-dotnet test tests/BookStore.UnitTests/BookStore.UnitTests.csproj
+dotnet test backend/tests/BookStore.UnitTests/BookStore.UnitTests.csproj
 
 # Chỉ chạy integration test (cần Docker)
-dotnet test tests/BookStore.IntegrationTests/BookStore.IntegrationTests.csproj
+dotnet test backend/tests/BookStore.IntegrationTests/BookStore.IntegrationTests.csproj
 
 # Kiểm tra code format
 dotnet format --verify-no-changes

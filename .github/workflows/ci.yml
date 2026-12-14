@@ -15,23 +15,23 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          global-json-file: global.json
+          global-json-file: backend/global.json
 
       - name: Restore
-        run: dotnet restore
+        run: dotnet restore backend/BookStore.slnx
 
       - name: Build
-        run: dotnet build --no-restore --configuration Release
+        run: dotnet build backend/BookStore.slnx --no-restore --configuration Release
         env:
           SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
 
       - name: Test
-        run: dotnet test --no-build --configuration Release
+        run: dotnet test backend/BookStore.slnx --no-build --configuration Release
         env:
           SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
 
       - name: Docker build
-        run: docker build --secret id=sixlabors,env=SixLaborsLicenseKey -t bookstore-api:ci .
+        run: docker build --secret id=sixlabors,env=SixLaborsLicenseKey -t bookstore-api:ci backend
         env:
           DOCKER_BUILDKIT: 1
           SixLaborsLicenseKey: ${{ secrets.SIXLABORS_LICENSE_KEY }}
