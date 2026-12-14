@@ -5,45 +5,37 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/client";
 import { vnd } from "@/lib/format";
-import type { CartWithCoupon } from "@/lib/types";
+import type { CouponPreview } from "@/lib/types";
 import { Bill } from "@/components/Bill";
-import { ErrorNote, Loading } from "@/components/Loading";
+import { useCart } from "@/components/CartProvider";
+import { useSession } from "@/components/SessionProvider";
+import { Loading } from "@/components/Loading";
 import { btn, btnLine } from "@/components/buttons";
 
 export default function CartPage() {
   const router = useRouter();
-  const [cart, setCart] = useState<CartWithCoupon | null>(null);
+  const { me } = useSession();
+  const { cart, setQty, remove } = useCart();
   const [coupon, setCoupon] = useState("");
   const [applied, setApplied] = useState("");
-  const [error, setError] = useState("");
+  const [preview, setPreview] = useState<CouponPreview | null>(null);
+  const subtotal = cart?.subtotal ?? 0;
 
-  const [version, setVersion] = useState(0);
-  const reload = () => setVersion((v) => v + 1);
+  useEffect(() => { if (me === null) router.push("/login?next=/cart"); }, [me, router]);
 
+  // Giảm giá phụ thuộc tổng tiền nên hỏi lại server, nhưng chờ người dùng ngừng bấm rồi mới gọi.
   useEffect(() => {
+    if (!applied) return;
     let stale = false;
-    api<CartWithCoupon>(`cart${applied ? `?couponCode=${encodeURIComponent(applied)}` : ""}`)
-      .then((c) => { if (!stale) { setCart(c); setError(""); } })
-      .catch((e) => {
-        if (stale) return;
-        if (e instanceof ApiError && e.status === 401) router.push("/login?next=/cart");
-        else setError(e.message ?? "Không tải được giỏ hàng");
-      });
-    return () => { stale = true; };
-  }, [applied, version, router]);
+    const timer = setTimeout(() => {
+      api<{ couponPreview?: CouponPreview | null }>(`cart?couponCode=${encodeURIComponent(applied)}`)
+        .then((c) => { if (!stale) setPreview(c.couponPreview ?? null); })
+        .catch((e) => { if (!stale && e instanceof ApiError) setPreview(null); });
+    }, 400);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [applied, subtotal]);
 
-  async function setQty(bookId: string, quantity: number) {
-    try {
-      await api(`cart/items/${bookId}`, { method: "PUT", json: { quantity } });
-      reload();
-    } catch (e) { setError(e instanceof Error ? e.message : "Không cập nhật được"); }
-  }
-  async function remove(bookId: string) {
-    await api(`cart/items/${bookId}`, { method: "DELETE" });
-    reload();
-  }
-
-  if (!cart) return <div className="mx-auto max-w-[1200px] px-6 py-10">{error ? <ErrorNote message={error} /> : <Loading />}</div>;
+  if (!cart) return <div className="mx-auto max-w-[1200px] px-6 py-10"><Loading /></div>;
 
   if (cart.items.length === 0) {
     return (
@@ -55,18 +47,17 @@ export default function CartPage() {
     );
   }
 
-  const preview = cart.couponPreview;
-  const discount = preview?.isValid ? preview.discount : 0;
+  const activePreview = applied ? preview : null;
+  const discount = activePreview?.isValid ? activePreview.discount : 0;
   const rows = [
     { label: "Tạm tính", value: vnd(cart.subtotal) },
-    ...(discount > 0 ? [{ label: `Mã ${preview!.couponCode}`, value: `-${vnd(discount)}`, tone: "sale" as const }] : []),
+    ...(discount > 0 ? [{ label: `Mã ${activePreview!.couponCode}`, value: `-${vnd(discount)}`, tone: "sale" as const }] : []),
     { label: "Phí giao hàng", value: "Tính ở bước thanh toán" },
   ];
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 py-10">
       <h1 className="text-4xl mb-6">Giỏ hàng</h1>
-      {error && <ErrorNote message={error} />}
       <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
         <ul className="border-t-2 border-ink">
           {cart.items.map((i) => (
@@ -79,7 +70,7 @@ export default function CartPage() {
                 <div className="mt-3 flex items-center gap-4">
                   <div className="flex items-center border-2 border-ink rounded-md">
                     <button aria-label="Giảm" disabled={i.quantity <= 1} onClick={() => setQty(i.bookId, i.quantity - 1)} className="size-10 disabled:opacity-40">−</button>
-                    <span className="w-10 text-center">{i.quantity}</span>
+                    <span className="w-10 text-center" aria-live="polite">{i.quantity}</span>
                     <button aria-label="Tăng" disabled={i.quantity >= i.stock} onClick={() => setQty(i.bookId, i.quantity + 1)} className="size-10 disabled:opacity-40">+</button>
                   </div>
                   <button onClick={() => remove(i.bookId)} className="underline underline-offset-4">Xóa</button>
@@ -94,21 +85,21 @@ export default function CartPage() {
         </ul>
 
         <div className="space-y-6">
-          <form onSubmit={(e) => { e.preventDefault(); setApplied(coupon.trim().toUpperCase()); }}>
+          <form onSubmit={(e) => { e.preventDefault(); setPreview(null); setApplied(coupon.trim().toUpperCase()); }}>
             <label htmlFor="coupon" className="font-bold">Mã giảm giá</label>
             <div className="flex gap-2 mt-2">
               <input id="coupon" value={coupon} onChange={(e) => setCoupon(e.target.value)} placeholder="Nhập mã" className="flex-1 min-w-0 min-h-11 border-[1.5px] border-ink2 rounded-md px-3 bg-sheet uppercase" />
               <button className={btnLine}>Áp dụng</button>
             </div>
-            {preview && (
-              <p className={`mt-2 text-sm ${preview.isValid ? "text-ok" : "text-sale"}`}>
-                {preview.isValid ? `Đã áp dụng ${preview.couponCode}.` : (preview.message ?? "Mã không hợp lệ.")}
+            {activePreview && (
+              <p className={`mt-2 text-sm ${activePreview.isValid ? "text-ok" : "text-sale"}`}>
+                {activePreview.isValid ? `Đã áp dụng ${activePreview.couponCode}.` : (activePreview.message ?? "Mã không hợp lệ.")}
               </p>
             )}
           </form>
-          <Bill rows={rows} totalLabel="Tạm tính sau giảm" total={preview?.isValid ? preview.totalAfterDiscount : cart.subtotal}>
+          <Bill rows={rows} totalLabel="Tạm tính sau giảm" total={activePreview?.isValid ? activePreview.totalAfterDiscount : cart.subtotal}>
             <Link
-              href={`/checkout${preview?.isValid ? `?coupon=${preview.couponCode}` : ""}`}
+              href={`/checkout${activePreview?.isValid ? `?coupon=${activePreview.couponCode}` : ""}`}
               aria-disabled={cart.hasInvalidItems}
               className={`${btn} w-full ${cart.hasInvalidItems ? "pointer-events-none opacity-50" : ""}`}
             >
