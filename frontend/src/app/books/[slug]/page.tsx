@@ -9,6 +9,7 @@ import { Price } from "@/components/Price";
 import { Sticker } from "@/components/Sticker";
 import { ShelfRow } from "@/components/ShelfRow";
 import { BuyBox } from "@/components/BuyBox";
+import { ReviewForm } from "@/components/ReviewForm";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -81,7 +82,7 @@ export default async function BookPage({ params }: Props) {
         </aside>
       </div>
 
-      <section className="mt-16 max-w-2xl">
+      <section id="danh-gia" className="mt-16 max-w-2xl">
         <h2 className="text-3xl mb-4">Đánh giá của người đã mua</h2>
         {reviews && reviews.items.length > 0 ? (
           <ul className="border-t border-rule">
@@ -96,6 +97,7 @@ export default async function BookPage({ params }: Props) {
         ) : (
           <p className="text-ink2">Chưa có đánh giá nào.</p>
         )}
+        <div className="mt-4"><ReviewForm bookId={book.id} /></div>
         <p className="text-ink2 mt-4">Chỉ người đã nhận sách mới viết được đánh giá, mỗi người một đánh giá cho mỗi cuốn.</p>
       </section>
 

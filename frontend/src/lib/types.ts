@@ -85,3 +85,30 @@ export const authorNames = (authors: Author[]) => authors.map((a) => a.name).joi
 /** Phần trăm giảm giá làm tròn; 0 nếu không giảm. */
 export const discountPercent = (price: number, selling: number) =>
   price > 0 && selling < price ? Math.round(((price - selling) / price) * 100) : 0;
+
+export type CouponPreview = { couponCode: string; isValid: boolean; discount: number; totalAfterDiscount: number; reason: string | null; message: string | null };
+export type CartWithCoupon = Cart & { couponPreview?: CouponPreview | null };
+
+export type Address = {
+  id: string; receiverName: string; phone: string; provinceCode: string; provinceName: string;
+  wardCode: string; wardName: string; addressLine: string; isDefault: boolean;
+};
+export type Province = { code: string; name: string };
+export type Ward = { code: string; name: string };
+
+export type OrderStatus = "Pending" | "Processing" | "Shipping" | "Completed" | "Cancelled" | "Expired";
+export type PaymentStatus = "Unpaid" | "Paid" | "Refunded";
+export type PaymentMethod = "VNPay" | "COD";
+
+export type OrderListItem = { id: string; orderNumber: string; status: OrderStatus; paymentStatus: PaymentStatus; total: number; itemCount: number; createdAt: string };
+export type OrderItem = { bookId: string; title: string; unitPrice: number; quantity: number; lineTotal: number };
+export type Order = {
+  id: string; orderNumber: string; status: OrderStatus; paymentMethod: PaymentMethod; paymentStatus: PaymentStatus;
+  subtotal: number; discountAmount: number; shippingFee: number; total: number; couponCode: string | null;
+  shippingAddress: { receiverName: string; phone: string; province: string; ward: string; addressLine: string };
+  note: string | null; items: OrderItem[]; expiresAt: string | null; createdAt: string;
+};
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  Pending: "Chờ thanh toán", Processing: "Đang xử lý", Shipping: "Đang giao", Completed: "Hoàn tất", Cancelled: "Đã hủy", Expired: "Hết hạn",
+};
