@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Category } from "@/lib/api";
+import { AccountNav } from "./AccountNav";
 
 export function Header({ categories }: { categories: Category[] }) {
   // Chỉ hiện danh mục gốc trên thanh điều hướng; danh mục con nằm trong bộ lọc ở trang sách.
@@ -20,7 +21,7 @@ export function Header({ categories }: { categories: Category[] }) {
         <nav className="flex gap-6 font-semibold" aria-label="Tài khoản">
           <Link href="/books">Tất cả sách</Link>
           <Link href="/cart">Giỏ hàng</Link>
-          <Link href="/login">Đăng nhập</Link>
+          <AccountNav />
         </nav>
       </div>
       {roots.length > 0 && (
