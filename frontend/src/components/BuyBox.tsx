@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AddToCartButton } from "./AddToCartButton";
 import { btn, btnLine } from "./buttons";
+import { WishlistButton } from "./WishlistButton";
 
 export function BuyBox({ bookId, stock, discontinued }: { bookId: string; stock: number; discontinued: boolean }) {
   const [qty, setQty] = useState(1);
@@ -26,6 +27,7 @@ export function BuyBox({ bookId, stock, discontinued }: { bookId: string; stock:
       </div>
       <AddToCartButton bookId={bookId} quantity={qty} className={`${btn} w-full`}>Thêm vào giỏ hàng</AddToCartButton>
       <Link href="/cart" className={`${btnLine} w-full`}>Xem giỏ hàng</Link>
+      <WishlistButton bookId={bookId} />
       <p className="text-sm text-ink2">Hủy đơn khi chưa giao sẽ hoàn kho và hoàn mã giảm giá.</p>
     </div>
   );
