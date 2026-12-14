@@ -148,7 +148,12 @@ public class BookService(
             db.Authors.Where(a => b.BookAuthors.Any(ba => ba.AuthorId == a.Id))
                 .OrderBy(a => a.Name).ThenBy(a => a.Id)
                 .Select(a => new BookAuthorResponse(a.Id, a.Name)).ToList(),
-            b.CreatedAt, b.UpdatedAt));
+            b.CreatedAt, b.UpdatedAt,
+            // Ảnh chính trước, rồi theo SortOrder; sách chưa có ảnh thì null để frontend hiện khung trống.
+            db.BookImages.Where(i => i.BookId == b.Id)
+                .OrderByDescending(i => i.IsPrimary).ThenBy(i => i.SortOrder).Select(i => i.Url).FirstOrDefault(),
+            db.BookImages.Where(i => i.BookId == b.Id)
+                .OrderByDescending(i => i.IsPrimary).ThenBy(i => i.SortOrder).Select(i => i.ThumbnailUrl).FirstOrDefault()));
 
     public async Task<BookDetailResponse> GetAsync(Guid id, CancellationToken cancellationToken) =>
         await QueryDetails(b => b.Id == id, cancellationToken)

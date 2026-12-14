@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Bảng màu "hiệu sách" lấy từ mockup đã chốt. */
+@theme inline {
+  --color-paper: #ebefea;
+  --color-sheet: #fafbf8;
+  --color-ink: #0f2e2d;
+  --color-ink2: #3b5453;
+  --color-teal: #0e6b6b;
+  --color-sticker: #ffd23f;
+  --color-sale: #a8231b;
+  --color-ok: #1b6b3a;
+  --color-rule: #c9d3cf;
+  --font-sans: var(--font-literata), Georgia, serif;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  line-height: 1.6;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+h1, h2, h3 {
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+}
