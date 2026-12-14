@@ -4,6 +4,9 @@ import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { getCategories } from "@/lib/api";
+import { ToastProvider } from "@/components/Toast";
+import { CartProvider } from "@/components/CartProvider";
+import { SessionProvider } from "@/components/SessionProvider";
 
 const literata = Literata({ subsets: ["latin", "latin-ext", "vietnamese"], variable: "--font-literata" });
 
@@ -17,9 +20,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="vi" className={literata.variable}>
       <body className="min-h-screen flex flex-col">
-        <Header categories={categories} />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <ToastProvider>
+          <SessionProvider>
+            <CartProvider>
+              <Header categories={categories} />
+              <main className="flex-1">{children}</main>
+              <Footer />
+            </CartProvider>
+          </SessionProvider>
+        </ToastProvider>
       </body>
     </html>
   );

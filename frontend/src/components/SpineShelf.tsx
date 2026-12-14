@@ -65,7 +65,7 @@ export function SpineShelf({ books }: { books: BookListItem[] }) {
           <div className="text-ink2 mb-3">{authorNames(picked.authors)}</div>
           <div className="mb-4"><Price price={picked.price} selling={picked.sellingPrice} big /></div>
           <div className="flex gap-2.5 flex-wrap">
-            <AddToCartButton bookId={picked.id} className={btnSm}>Thêm vào giỏ</AddToCartButton>
+            <AddToCartButton bookId={picked.id} title={picked.title} className={btnSm}>Thêm vào giỏ</AddToCartButton>
             <Link href={`/books/${picked.slug}`} className={btnSmLine}>Xem chi tiết</Link>
           </div>
         </div>

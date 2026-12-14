@@ -6,7 +6,7 @@ import { AddToCartButton } from "./AddToCartButton";
 import { btn, btnLine } from "./buttons";
 import { WishlistButton } from "./WishlistButton";
 
-export function BuyBox({ bookId, stock, discontinued }: { bookId: string; stock: number; discontinued: boolean }) {
+export function BuyBox({ bookId, title, stock, discontinued }: { bookId: string; title: string; stock: number; discontinued: boolean }) {
   const [qty, setQty] = useState(1);
 
   if (discontinued || stock <= 0) {
@@ -25,7 +25,7 @@ export function BuyBox({ bookId, stock, discontinued }: { bookId: string; stock:
           <button aria-label="Tăng" onClick={() => setQty((q) => Math.min(stock, q + 1))} disabled={qty >= stock} className={stepBtn}>+</button>
         </div>
       </div>
-      <AddToCartButton bookId={bookId} quantity={qty} className={`${btn} w-full`}>Thêm vào giỏ hàng</AddToCartButton>
+      <AddToCartButton bookId={bookId} title={title} quantity={qty} className={`${btn} w-full`}>Thêm vào giỏ hàng</AddToCartButton>
       <Link href="/cart" className={`${btnLine} w-full`}>Xem giỏ hàng</Link>
       <WishlistButton bookId={bookId} />
       <p className="text-sm text-ink2">Hủy đơn khi chưa giao sẽ hoàn kho và hoàn mã giảm giá.</p>

@@ -5,10 +5,14 @@ import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/client";
 import { ApiForm, Field } from "@/components/Form";
+import { useCart } from "@/components/CartProvider";
+import { useSession } from "@/components/SessionProvider";
 
 function LoginForm() {
   const router = useRouter();
   const next = useSearchParams().get("next") ?? "/";
+  const session = useSession();
+  const { refresh: refreshCart } = useCart();
   return (
     <>
       <h1 className="text-4xl mb-6">Đăng nhập</h1>
@@ -16,6 +20,8 @@ function LoginForm() {
         submitLabel="Đăng nhập"
         onSubmit={async (v) => {
           await api("auth/login", { json: { email: v.email, password: v.password } });
+          // Cập nhật tên và số giỏ hàng trên header ngay, không cần tải lại trang.
+          await Promise.all([session.reload(), refreshCart()]);
           // Chỉ cho phép đường dẫn nội bộ để tránh bị dẫn sang trang lạ.
           router.push(next.startsWith("/") && !next.startsWith("//") ? next : "/");
           router.refresh();

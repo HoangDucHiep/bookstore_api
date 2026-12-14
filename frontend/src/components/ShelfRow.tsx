@@ -21,7 +21,7 @@ export function ShelfRow({ books, columns = 4 }: { books: BookListItem[]; column
             <span className="text-ink2 text-[15px]">{authorNames(b.authors)}</span>
             <Price price={b.price} selling={b.sellingPrice} />
             {b.stock > 0 && !b.isDiscontinued ? (
-              <AddToCartButton bookId={b.id} className="mt-1 self-start font-semibold text-teal underline underline-offset-4 decoration-[1.5px] hover:text-ink">
+              <AddToCartButton bookId={b.id} title={b.title} className="mt-1 self-start font-semibold text-teal underline underline-offset-4 decoration-[1.5px] hover:text-ink">
                 Thêm vào giỏ
               </AddToCartButton>
             ) : (

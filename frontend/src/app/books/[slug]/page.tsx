@@ -78,7 +78,7 @@ export default async function BookPage({ params }: Props) {
         <aside className="lg:border-l-2 lg:border-ink lg:pl-6 self-start">
           <Price price={book.price} selling={book.sellingPrice} big />
           {percent > 0 && <p className="text-sale font-semibold mt-2">Tiết kiệm {vnd(book.price - book.sellingPrice)}</p>}
-          <BuyBox bookId={book.id} stock={book.stock} discontinued={book.isDiscontinued} />
+          <BuyBox bookId={book.id} title={book.title} stock={book.stock} discontinued={book.isDiscontinued} />
         </aside>
       </div>
 

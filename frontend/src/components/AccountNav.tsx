@@ -1,24 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
+import { useCart } from "./CartProvider";
+import { useSession } from "./SessionProvider";
 
-type Me = { fullName: string; role: string };
-
-// Hỏi backend ai đang đăng nhập (qua cookie httpOnly) để hiển thị đúng menu; lỗi 401 nghĩa là khách.
 export function AccountNav() {
   const router = useRouter();
-  const [me, setMe] = useState<Me | null | undefined>(undefined);
-
-  useEffect(() => {
-    api<Me>("me").then(setMe).catch(() => setMe(null));
-  }, []);
+  const { me, clear } = useSession();
+  const { reset } = useCart();
 
   async function logout() {
     await api("auth/logout", { method: "POST" });
-    setMe(null);
+    clear();
+    reset();
     router.push("/");
     router.refresh();
   }

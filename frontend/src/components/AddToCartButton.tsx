@@ -2,42 +2,42 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, ApiError } from "@/lib/client";
+import { ApiError } from "@/lib/client";
+import { useCart } from "./CartProvider";
+import { useToast } from "./Toast";
 
-export function AddToCartButton({ bookId, quantity = 1, className = "", children = "Thêm vào giỏ" }: {
+export function AddToCartButton({ bookId, title, quantity = 1, className = "", children = "Thêm vào giỏ" }: {
   bookId: string;
+  title: string;
   quantity?: number;
   className?: string;
   children?: React.ReactNode;
 }) {
   const router = useRouter();
+  const { add } = useCart();
+  const toast = useToast();
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
-  const [error, setError] = useState("");
 
-  async function add() {
+  async function onClick() {
     setState("busy");
-    setError("");
     try {
-      await api("cart/items", { json: { bookId, quantity } });
+      await add(bookId, quantity, title);
       setState("done");
-      router.refresh();
+      setTimeout(() => setState("idle"), 1500);
     } catch (e) {
+      setState("idle");
       // 401: chưa đăng nhập, chuyển tới trang đăng nhập rồi quay lại.
       if (e instanceof ApiError && e.status === 401) {
         router.push(`/login?next=${encodeURIComponent(location.pathname)}`);
         return;
       }
-      setError(e instanceof Error ? e.message : "Không thêm được vào giỏ");
-      setState("idle");
+      toast({ message: e instanceof Error ? e.message : "Không thêm được vào giỏ", tone: "error" });
     }
   }
 
   return (
-    <span className="inline-flex flex-col">
-      <button onClick={add} disabled={state === "busy"} className={className}>
-        {state === "done" ? "Đã thêm vào giỏ" : children}
-      </button>
-      {error && <span role="alert" className="text-sale text-sm mt-1">{error}</span>}
-    </span>
+    <button onClick={onClick} disabled={state === "busy"} className={className}>
+      {state === "busy" ? "Đang thêm..." : state === "done" ? "Đã thêm" : children}
+    </button>
   );
 }
