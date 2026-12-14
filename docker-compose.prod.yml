@@ -62,8 +62,9 @@ services:
       VnPay__TmnCode: ${VnPay__TmnCode:-}
       VnPay__HashSecret: ${VnPay__HashSecret:-}
       VnPay__BaseUrl: ${VnPay__BaseUrl:-}
-      VnPay__ReturnUrl: https://${DOMAIN}/api/v1/payments/vnpay/return
-      VnPay__IpnUrl: https://${DOMAIN}/api/v1/payments/vnpay/ipn
+      # Return URL trỏ về trang frontend (chỉ hiển thị kết quả); mặc định giữ endpoint backend nếu chưa cấu hình.
+      VnPay__ReturnUrl: ${VnPay__ReturnUrl:-https://${DOMAIN}/api/v1/payments/vnpay/return}
+      VnPay__IpnUrl: ${VnPay__IpnUrl:-https://${DOMAIN}/api/v1/payments/vnpay/ipn}
     volumes:
       - uploads:/app/uploads
     healthcheck:
