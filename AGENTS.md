@@ -21,14 +21,18 @@ Chủ repo là sinh viên làm portfolio cho vị trí intern backend, có deadl
 ## 2. Cấu trúc solution
 
 ```
-src/
-  BookStore.Domain/          # Entities, Enums, DomainException. KHÔNG phụ thuộc project nào
-  BookStore.Application/     # Services theo feature, DTOs, Validators, Interfaces (IAppDbContext, IEmailSender, IFileStorage, IVnPayService, IClock, ICurrentUser)
-  BookStore.Infrastructure/  # AppDbContext, Configurations, Migrations, VNPay, Email, Storage, BackgroundServices, Auth (JWT)
-  BookStore.Api/             # Controllers, Middleware, Program.cs, Swagger, DI extensions
-tests/
-  BookStore.UnitTests/
-  BookStore.IntegrationTests/
+backend/
+  BookStore.slnx, Directory.Build.props, global.json, Dockerfile
+  src/
+    BookStore.Domain/          # Entities, Enums, DomainException. KHÔNG phụ thuộc project nào
+    BookStore.Application/     # Services theo feature, DTOs, Validators, Interfaces (IAppDbContext, IEmailSender, IFileStorage, IVnPayService, IClock, ICurrentUser)
+    BookStore.Infrastructure/  # AppDbContext, Configurations, Migrations, VNPay, Email, Storage, BackgroundServices, Auth (JWT)
+    BookStore.Api/             # Controllers, Middleware, Program.cs, Swagger, DI extensions
+  tests/
+    BookStore.UnitTests/
+    BookStore.IntegrationTests/
+frontend/                      # Next.js (storefront + admin), gọi API qua proxy /api
+docs/, docker-compose*.yml, Caddyfile, scripts/, .github/   # ở gốc repo
 ```
 
 Quy tắc phụ thuộc: `Api → Application + Infrastructure`, `Infrastructure → Application`, `Application → Domain`. Vi phạm = lỗi.
@@ -41,11 +45,11 @@ Trong `Application` và `Api` tổ chức **theo feature** (Auth, Books, Cart, O
 
 ```bash
 docker compose up -d db mailpit                         # DB + mail dev
-dotnet build
-dotnet test
-dotnet run --project src/BookStore.Api
-dotnet ef migrations add <Name> -p src/BookStore.Infrastructure -s src/BookStore.Api
-dotnet ef database update -p src/BookStore.Infrastructure -s src/BookStore.Api
+dotnet build backend/BookStore.slnx
+dotnet test backend/BookStore.slnx
+dotnet run --project backend/src/BookStore.Api
+dotnet ef migrations add <Name> -p backend/src/BookStore.Infrastructure -s backend/src/BookStore.Api
+dotnet ef database update -p backend/src/BookStore.Infrastructure -s backend/src/BookStore.Api
 dotnet format
 ```
 

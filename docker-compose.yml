@@ -23,7 +23,7 @@ services:
 
     api:
         build:
-            context: .
+            context: ./backend
             dockerfile: Dockerfile
             secrets:
                 - sixlabors

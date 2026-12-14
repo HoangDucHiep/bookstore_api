@@ -21,7 +21,7 @@ services:
     # Vẫn giữ build để chạy tay: docker compose ... up -d --build.
     image: ghcr.io/hoangduchiep/bookstore_api:${IMAGE_TAG:-latest}
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
       secrets:
         - sixlabors

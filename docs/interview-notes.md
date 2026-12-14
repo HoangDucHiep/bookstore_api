@@ -21,9 +21,9 @@ Không có dòng nào bị cập nhật nghĩa là hết hàng: ném lỗi 409 v
 - Các sách được trừ theo `BookId` tăng dần. Mọi transaction khóa sách theo cùng một thứ tự nên không deadlock.
 - Bước kiểm tra trước (`EnsureAllItemsValidAsync`) chỉ để báo đủ danh sách item lỗi cho khách. Chốt chặn thật là câu `UPDATE`.
 
-**File.** `src/BookStore.Application/Orders/CheckoutService.cs` (`CheckoutAsync`, `DeductStockAsync`).
+**File.** `backend/src/BookStore.Application/Orders/CheckoutService.cs` (`CheckoutAsync`, `DeductStockAsync`).
 
-**Test chứng minh.** `tests/BookStore.IntegrationTests/Orders/CheckoutConcurrencyTests.cs`: `Checkout_TwoUsersBuyLastCopyInParallel_ExactlyOneSucceedsAndStockIsZero`, `Checkout_TenBuyersForThreeCopies_ExactlyThreeSucceed`.
+**Test chứng minh.** `backend/tests/BookStore.IntegrationTests/Orders/CheckoutConcurrencyTests.cs`: `Checkout_TwoUsersBuyLastCopyInParallel_ExactlyOneSucceedsAndStockIsZero`, `Checkout_TenBuyersForThreeCopies_ExactlyThreeSucceed`.
 
 **Câu hỏi dự kiến.**
 - *Sao không dùng optimistic concurrency (RowVersion) cho kho?* Có thể, nhưng request thua phải retry. Với `UPDATE` có điều kiện, request thua biết ngay là hết hàng, không cần vòng lặp retry. `xmin` vẫn được dùng để chặn admin ghi đè sách bằng bản cũ.
@@ -38,7 +38,7 @@ Không có dòng nào bị cập nhật nghĩa là hết hàng: ném lỗi 409 v
 
 **Vì sao.** Tăng bằng một câu lệnh có điều kiện nên không bao giờ vượt `UsageLimit`, kể cả khi đặt song song. Hoàn lượt dựa vào việc xóa `CouponUsage`, nên chạy lặp (job chạy lại, hủy song song) cũng không giảm hai lần. `UsedCount` cũng không bao giờ âm.
 
-**File.** `CheckoutService.ApplyCouponAsync`; `src/BookStore.Application/Orders/OrderCompensationService.cs` (`ReleaseCouponAsync`, `RestoreStockAsync`); `src/BookStore.Domain/Coupons/DiscountCalculator.cs`.
+**File.** `CheckoutService.ApplyCouponAsync`; `backend/src/BookStore.Application/Orders/OrderCompensationService.cs` (`ReleaseCouponAsync`, `RestoreStockAsync`); `backend/src/BookStore.Domain/Coupons/DiscountCalculator.cs`.
 
 **Câu hỏi dự kiến.**
 - *Đã khóa dòng coupon rồi sao còn cần `UPDATE` có điều kiện?* Đó là chốt chặn cuối theo quy tắc dự án. Nếu sau này có đường ghi khác quên khóa, điều kiện trong `UPDATE` vẫn giữ đúng giới hạn.
@@ -62,9 +62,9 @@ Không có dòng nào bị cập nhật nghĩa là hết hàng: ném lỗi 409 v
 
 **`vnp_TxnRef`.** Bằng mã đơn (chỉ chữ số) + thời điểm theo giờ Việt Nam + phần hex ngẫu nhiên, nên mỗi lần bấm thanh toán là một Payment Attempt riêng. Unique index trên `TxnRef` là chốt chặn cuối.
 
-**File.** `src/BookStore.Application/Payments/VnPayIpnService.cs`, `VnPayIpnResult.cs`, `TxnRefGenerator.cs`; `src/BookStore.Infrastructure/VnPay/VnPayLibrary.cs`; `src/BookStore.Application/Orders/OrderLocking.cs`; `docs/adr/0001-late-vnpay-payment-on-expired-order.md`.
+**File.** `backend/src/BookStore.Application/Payments/VnPayIpnService.cs`, `VnPayIpnResult.cs`, `TxnRefGenerator.cs`; `backend/src/BookStore.Infrastructure/VnPay/VnPayLibrary.cs`; `backend/src/BookStore.Application/Orders/OrderLocking.cs`; `docs/adr/0001-late-vnpay-payment-on-expired-order.md`.
 
-**Test chứng minh.** `tests/BookStore.IntegrationTests/Payments/VnPayIpnTests.cs` (`Ipn_RepeatedForSameTxnRef_ProcessesExactlyOnce`, `Ipn_SuccessAfterCustomerCancelled_KeepsCancelledMarksPaidAndDoesNotRestoreStockTwice`); unit test chữ ký trong `tests/BookStore.UnitTests/Payments/VnPayLibrary*Tests.cs`.
+**Test chứng minh.** `backend/tests/BookStore.IntegrationTests/Payments/VnPayIpnTests.cs` (`Ipn_RepeatedForSameTxnRef_ProcessesExactlyOnce`, `Ipn_SuccessAfterCustomerCancelled_KeepsCancelledMarksPaidAndDoesNotRestoreStockTwice`); unit test chữ ký trong `backend/tests/BookStore.UnitTests/Payments/VnPayLibrary*Tests.cs`.
 
 **Câu hỏi dự kiến.**
 - *Sao không đổi trạng thái ở ReturnUrl?* ReturnUrl đi qua trình duyệt của khách, có thể bị sửa hoặc không bao giờ tới (khách tắt tab). IPN là server-to-server, có chữ ký.
@@ -81,9 +81,9 @@ Không có dòng nào bị cập nhật nghĩa là hết hàng: ném lỗi 409 v
 
 **Vì sao.** Lưu hash thì lộ DB cũng không dùng được token. Rotation giúp phát hiện token bị đánh cắp: kẻ trộm và người dùng thật sẽ có một bên dùng lại token cũ. Thu hồi toàn bộ đơn giản hơn lần theo chuỗi token và không để kẻ tấn công giữ phiên nào.
 
-**File.** `src/BookStore.Application/Auth/SessionService.cs`, `RefreshTokenRevoker.cs`; `src/BookStore.Infrastructure/Auth/JwtTokenService.cs`; `docs/adr/0002-refresh-token-reuse-revokes-all-tokens.md`.
+**File.** `backend/src/BookStore.Application/Auth/SessionService.cs`, `RefreshTokenRevoker.cs`; `backend/src/BookStore.Infrastructure/Auth/JwtTokenService.cs`; `docs/adr/0002-refresh-token-reuse-revokes-all-tokens.md`.
 
-**Test chứng minh.** `tests/BookStore.IntegrationTests/Auth/LoginAndRefreshTests.cs` (`Refresh_OldTokenReused_RevokesAllTokensOfUser`, `Reuse_DoesNotAffectOtherUsers`).
+**Test chứng minh.** `backend/tests/BookStore.IntegrationTests/Auth/LoginAndRefreshTests.cs` (`Refresh_OldTokenReused_RevokesAllTokensOfUser`, `Reuse_DoesNotAffectOtherUsers`).
 
 **Câu hỏi dự kiến.**
 - *Logout có vô hiệu access token không?* Không, access token là JWT không trạng thái nên sống tới khi hết 15 phút. Đó là lý do để thời hạn ngắn.
@@ -97,7 +97,7 @@ Không có dòng nào bị cập nhật nghĩa là hết hàng: ném lỗi 409 v
 
 **Giới hạn thật.** Gửi kiểu at-least-once: app chết giữa lúc gửi và lúc lưu `Sent` thì email có thể bị gửi lại. Worker chưa có khóa giữa nhiều instance, nên chạy nhiều instance có thể gửi trùng.
 
-**File.** `src/BookStore.Infrastructure/Email/EmailOutboxService.cs`, `EmailOutboxProcessor.cs`, `EmailOutboxWorker.cs`; `src/BookStore.Domain/Email/EmailOutbox.cs` (`RegisterFailure`).
+**File.** `backend/src/BookStore.Infrastructure/Email/EmailOutboxService.cs`, `EmailOutboxProcessor.cs`, `EmailOutboxWorker.cs`; `backend/src/BookStore.Domain/Email/EmailOutbox.cs` (`RegisterFailure`).
 
 **Câu hỏi dự kiến.**
 - *Sao không dùng message broker?* PRD loại broker khỏi phạm vi. Bảng outbox + BackgroundService đủ cho một instance.
@@ -113,7 +113,7 @@ Không có dòng nào bị cập nhật nghĩa là hết hàng: ném lỗi 409 v
 - Exception chỉ được log, không bao giờ làm sập app.
 - Dùng `IServiceScopeFactory` vì DbContext là scoped, còn BackgroundService là singleton.
 
-**File.** `src/BookStore.Infrastructure/BackgroundServices/ExpireOrdersWorker.cs`; `src/BookStore.Application/Orders/OrderExpirationService.cs`, `OrderExpirer.cs`.
+**File.** `backend/src/BookStore.Infrastructure/BackgroundServices/ExpireOrdersWorker.cs`; `backend/src/BookStore.Application/Orders/OrderExpirationService.cs`, `OrderExpirer.cs`.
 
 **Câu hỏi dự kiến.**
 - *App tắt 1 giờ rồi bật lại thì sao?* Lượt chạy ngay khi khởi động sẽ dọn mọi đơn đã quá hạn.
@@ -129,7 +129,7 @@ Không có dòng nào bị cập nhật nghĩa là hết hàng: ném lỗi 409 v
 
 **Vì sao.** Đuôi file và Content-Type do client tự đặt. Magic bytes cộng với decode thật mới chứng minh đó là ảnh. Encode lại thành WebP còn loại bỏ dữ liệu lạ nhúng trong file gốc. Tên GUID chặn path traversal và ghi đè file.
 
-**File.** `src/BookStore.Application/Catalog/Books/Images/ImageUploadRules.cs`; `src/BookStore.Infrastructure/Storage/ImageSharpProcessor.cs`, `LocalFileStorage.cs`, `R2FileStorage.cs`.
+**File.** `backend/src/BookStore.Application/Catalog/Books/Images/ImageUploadRules.cs`; `backend/src/BookStore.Infrastructure/Storage/ImageSharpProcessor.cs`, `LocalFileStorage.cs`, `R2FileStorage.cs`.
 
 **Câu hỏi dự kiến.**
 - *Sao giới hạn số ảnh xử lý cùng lúc?* Decode ảnh lớn tốn RAM và CPU. `ImageSharpProcessor` chỉ cho vài ảnh xử lý song song, các request còn lại chờ lượt.
