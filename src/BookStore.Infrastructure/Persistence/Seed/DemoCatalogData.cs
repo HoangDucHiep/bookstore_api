@@ -2,7 +2,7 @@ using BookStore.Domain.Coupons;
 
 namespace BookStore.Infrastructure.Persistence.Seed;
 
-internal static class DemoCatalogData
+internal static partial class DemoCatalogData
 {
     internal sealed record CategorySeed(string Name, string Slug, string? ParentSlug);
 

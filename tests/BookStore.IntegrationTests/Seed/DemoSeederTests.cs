@@ -68,6 +68,37 @@ public class DemoSeederTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Seed_EmptyDatabase_Creates100PlusBooksMostWithCoverImages()
+    {
+        await Seeder().SeedAsync(default);
+
+        var books = await _db.Books.AsNoTracking().ToListAsync();
+        books.Count.Should().BeGreaterThanOrEqualTo(100);
+        books.Select(b => b.Slug).Should().OnlyHaveUniqueItems();
+        books.Select(b => b.Isbn).Should().OnlyHaveUniqueItems();
+
+        var images = await _db.BookImages.AsNoTracking().ToListAsync();
+        images.Select(i => i.BookId).Should().OnlyHaveUniqueItems("mỗi sách demo chỉ có một ảnh bìa");
+        images.Should().OnlyContain(i => i.IsPrimary && i.Url.StartsWith("https://covers.openlibrary.org/"));
+        images.Count.Should().BeGreaterThanOrEqualTo(90);
+    }
+
+    [Fact]
+    public async Task Seed_BookWithUploadedImage_KeepsItAndAddsNoCover()
+    {
+        await Seeder().SeedAsync(default);
+        var book = await _db.Books.AsNoTracking().SingleAsync(b => b.Slug == "clean-code");
+        _db.BookImages.RemoveRange(await _db.BookImages.Where(i => i.BookId == book.Id).ToListAsync());
+        _db.BookImages.Add(BookStore.Domain.Catalog.BookImage.Create(
+            book.Id, "/uploads/custom.webp", "/uploads/custom-thumb.webp", 0, true, DateTime.UtcNow));
+        await _db.SaveChangesAsync();
+
+        await Seeder().SeedAsync(default);
+
+        var images = await _db.BookImages.AsNoTracking().Where(i => i.BookId == book.Id).ToListAsync();
+        images.Should().ContainSingle().Which.Url.Should().Be("/uploads/custom.webp");
+    }
+    [Fact]
     public async Task Seed_RunTwice_DoesNotDuplicateAnyData()
     {
         await Seeder().SeedAsync(default);
