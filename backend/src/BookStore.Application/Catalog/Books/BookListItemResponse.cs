@@ -17,4 +17,6 @@ public record BookListItemResponse(
     string PublisherName,
     IReadOnlyList<BookAuthorResponse> Authors,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string? CoverUrl = null,
+    string? ThumbnailUrl = null);

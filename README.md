@@ -41,6 +41,8 @@ Backend RESTful API hoàn chỉnh cho hệ thống bán sách trực tuyến, x�
 
 ## Kiến trúc hệ thống
 
+> Repo gồm hai phần: `backend/` (ASP.NET Core API, mô tả bên dưới) và `frontend/` (Next.js, xem `frontend/README.md` và `docs/adr/0004-frontend-bff-proxy.md`).
+
 Solution gồm 4 project chính và 2 test project theo Clean Architecture, tổ chức code **theo feature** (`Auth`, `Books`, `Cart`, `Orders`, `Payments`, `Reviews`, ...):
 
 ```text
