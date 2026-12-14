@@ -20,4 +20,4 @@ Nếu trình duyệt gọi thẳng API thì phải cấu hình CORS có credenti
 - Backend không cần đổi CORS cho frontend.
 - Token không lộ cho JavaScript trên trang.
 - Thêm một bước nhảy qua server Next (độ trễ nhỏ). Biến môi trường `API_BASE_URL` bắt buộc trên Vercel.
-- `VnPay__ReturnUrl` phải trỏ tới `https://<domain frontend>/payment/result`; trang này chỉ hiển thị kết quả, trạng thái đơn vẫn do IPN cập nhật.
+- `VnPay__ReturnUrl` phải trỏ tới `https://<domain frontend>/payments/vnpay/return`; trang này chỉ hiển thị kết quả, trạng thái đơn vẫn do IPN cập nhật.
