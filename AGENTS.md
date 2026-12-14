@@ -41,6 +41,8 @@ Trong `Application` và `Api` tổ chức **theo feature** (Auth, Books, Cart, O
 
 ---
 
+Frontend (`frontend/`): Next.js App Router + TypeScript + Tailwind. Gọi API qua proxy `/api` (ADR 0004). Chạy `npm run lint` và `npm run build` trong `frontend/` sau mỗi thay đổi đáng kể. Next.js ở đây là bản mới có thay đổi so với kiến thức cũ: đọc `frontend/node_modules/next/dist/docs/` trước khi dùng API chưa chắc chắn.
+
 ## 3. Lệnh thường dùng
 
 ```bash
