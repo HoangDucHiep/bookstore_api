@@ -2,6 +2,7 @@
 
 Backend RESTful API hoàn chỉnh cho hệ thống bán sách trực tuyến, xây dựng bằng **ASP.NET Core (.NET 10)** và **PostgreSQL 16** theo **Clean Architecture** tổ chức theo feature. Dự án tập trung vào tính đúng đắn dữ liệu (concurrency-safe checkout), bảo mật xác thực, tích hợp thanh toán **VNPay** chuẩn production và kiểm thử tự động (**706 unit tests** + **integration tests với Testcontainers**).
 
+- **Live Frontend (Vercel):** https://bookstore-frontend-azure-five.vercel.app _(Next.js, gọi API qua proxy `/api`, xem `frontend/README.md` và `docs/adr/0004-frontend-bff-proxy.md`)_
 - **Live Swagger (AWS EC2):** https://bookstore.hoanghiep.online/swagger _(deploy tự động lên AWS EC2 qua GitHub Actions; instance có thể tắt ngoài giờ demo để tiết kiệm chi phí)_
 - **Swagger Docker local:** `http://localhost:8080/swagger`
 - **Health Check:** `GET /health` · `GET /api/v1/health`
